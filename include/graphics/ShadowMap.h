@@ -1,0 +1,24 @@
+#pragma once
+
+#include <glad/glad.h>
+
+class ShadowMap {
+public:
+    // ==============================
+    // Mapa de profundidad redimensionable
+    // ==============================
+    ShadowMap() = default;
+    ~ShadowMap();
+    ShadowMap(const ShadowMap&) = delete;
+    ShadowMap& operator=(const ShadowMap&) = delete;
+    void resize(int resolution);
+    void begin() const;
+    void bind(unsigned int unit) const;
+private:
+    // ==============================
+    // Recursos exclusivos de la pasada de sombras
+    // ==============================
+    GLuint framebuffer_ = 0;
+    GLuint texture_ = 0;
+    int resolution_ = 0;
+};

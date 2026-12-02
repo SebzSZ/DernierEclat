@@ -1,0 +1,62 @@
+#include <glm/gtc/matrix_transform.hpp>
+#include <stdexcept>
+
+#include "scene/Transform.h"
+
+// ==============================
+// Transformaciones locales
+// ==============================
+void Transform::setPosition(const glm::vec3& value) {
+    position_ = value;
+}
+
+void Transform::setRotation(const glm::quat& value) {
+    if (glm::dot(value, value) < 1e-12f)
+        throw std::invalid_argument("[Transform] El cuaternión no puede ser nulo.");
+
+    rotation_ = glm::normalize(value);
+}
+
+void Transform::setRotation(const glm::vec3& degrees) {
+    setRotation(glm::quat(glm::radians(degrees)));
+}
+
+void Transform::setScale(const glm::vec3& value) {
+    scale_ = value;
+}
+
+// ==============================
+// Movimiento local
+// ==============================
+void Transform::translate(const glm::vec3& offset) {
+    // El desplazamiento se expresa en los ejes del padre.
+    setPosition(position_ + offset);
+}
+
+void Transform::rotate(float degrees, const glm::vec3& axis) {
+    if (glm::dot(axis, axis) < 1e-12f)
+        throw std::invalid_argument("[Transform] El eje de rotación no puede ser nulo.");
+
+    const auto delta = glm::angleAxis(glm::radians(degrees), glm::normalize(axis));
+    // El orden de multiplicación conserva el giro en ejes locales.
+    setRotation(rotation_ * delta);
+}
+
+// ==============================
+// Matrices de transformación
+// ==============================
+glm::mat4 Transform::localMatrix() const {
+    const auto translation = glm::translate(glm::mat4(1.0f), position_);
+    const auto rotation = glm::mat4_cast(rotation_);
+    const auto scale = glm::scale(glm::mat4(1.0f), scale_);
+
+    return translation * rotation * scale;
+}
+
+glm::mat4 Transform::worldMatrix() const {
+    return parent_ ? parent_->worldMatrix() * localMatrix() : localMatrix();
+}
+
+glm::vec3 Transform::worldPosition() const {
+    return glm::vec3(worldMatrix()[3]);
+}

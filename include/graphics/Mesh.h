@@ -1,0 +1,46 @@
+#pragma once
+
+#include <cstdint>
+#include <glad/glad.h>
+#include <glm/glm.hpp>
+#include <vector>
+
+// ==============================
+// Datos independientes
+// ==============================
+struct Vertex {
+    glm::vec3 position;
+    glm::vec3 normal;
+    glm::vec2 uv;
+};
+
+struct MeshData {
+    std::vector<Vertex> vertices;
+    std::vector<uint32_t> indices;
+};
+
+class Mesh {
+public:
+    // ==============================
+    // Creación y liberación de buffers
+    // ==============================
+    explicit Mesh(const MeshData& data);
+    Mesh(const Mesh&) = delete;
+    Mesh& operator=(const Mesh&) = delete;
+    ~Mesh();
+
+    // ==============================
+    // Dibujo de geometría
+    // ==============================
+    void draw() const;
+    GLsizei indexCount() const { return indexCount_; }
+
+private:
+    // ==============================
+    // Recursos de GPU
+    // ==============================
+    GLuint vao_ = 0;
+    GLuint vbo_ = 0;
+    GLuint ebo_ = 0;
+    GLsizei indexCount_ = 0;
+};

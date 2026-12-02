@@ -1,0 +1,33 @@
+#pragma once
+
+#include <filesystem>
+#include <string>
+
+class Application;
+
+// ==============================
+// Declaración local del montaje de una escena
+// ==============================
+class SceneRegistration {
+public:
+    using Builder = void (*)(Application&, const std::filesystem::path&);
+    SceneRegistration(const char* name, Builder builder) noexcept;
+    SceneRegistration(const SceneRegistration&) = delete;
+    SceneRegistration& operator=(const SceneRegistration&) = delete;
+
+private:
+    friend class SceneRegistry;
+    const char* name_;
+    Builder builder_;
+    const SceneRegistration* next_;
+    static const SceneRegistration*& head();
+};
+
+class SceneRegistry {
+public:
+    // ==============================
+    // Consulta y montaje inicial
+    // ==============================
+    static void validate();
+    static void build(const std::string& name, Application& app, const std::filesystem::path& assets);
+};

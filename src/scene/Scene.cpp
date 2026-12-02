@@ -1,0 +1,82 @@
+#include <algorithm>
+#include <stdexcept>
+
+#include "scene/Scene.h"
+
+// ==============================
+// Creación de objetos
+// ==============================
+GameObject* Scene::createObject(std::string name) {
+    auto object = std::unique_ptr<GameObject>(new GameObject(*this, nextId_++, std::move(name)));
+    auto* result = object.get();
+    objects_.push_back(std::move(object));
+    return result;
+}
+
+// ==============================
+// Búsqueda por identificador
+// ==============================
+GameObject* Scene::find(GameObject::ID id) const {
+    for (const auto& object : objects_)
+        if (object->id() == id && !object->isPendingDestroy()) return object.get();
+    return nullptr;
+}
+
+// ==============================
+// Solicitud de destrucción
+// ==============================
+void Scene::destroyObject(GameObject* object) {
+    if (!object) throw std::invalid_argument("[Scene] El objeto es nullptr");
+    if (&object->scene() != this)
+        throw std::invalid_argument("[Scene] El objeto no pertenece a esta escena");
+    for (auto& candidate : objects_) {
+        for (auto* ancestor = candidate.get(); ancestor; ancestor = ancestor->parent()) {
+            if (ancestor == object) {
+                candidate->pendingDestroy_ = true;
+                break;
+            }
+        }
+    }
+}
+
+// ==============================
+// Liberación de objetos pendientes
+// ==============================
+void Scene::flushDestroyed() {
+    if (updating_)
+        throw std::logic_error("[Scene] No destruir dentro de callbacks");
+    for (auto& object : objects_)
+        if (object->isPendingDestroy()) object->detachForDestruction();
+    objects_.erase(std::remove_if(objects_.begin(), objects_.end(), [](const auto& object) { return object->isPendingDestroy(); }), objects_.end());
+}
+
+// ==============================
+// Actualización de componentes
+// ==============================
+void Scene::update(float deltaTime) {
+    if (updating_) throw std::logic_error("[Scene] La actualizacion no es reentrante");
+     if (deltaTime < 0.0f)
+        throw std::invalid_argument("[Scene] deltaTime no puede ser negativo");
+
+    // Las altas esperan al siguiente fotograma; las bajas se liberan al terminar.
+    std::vector<Component*> frame;
+    for (const auto& object : objects_)
+        for (const auto& component : object->components_) frame.push_back(component.get());
+    updating_ = true;
+    try {
+        for (auto* component : frame) {
+            if (!component->enabled_ || !component->owner_->isActiveInHierarchy()) continue;
+            if (!component->started_) {
+                component->started_ = true;
+                component->onStart();
+            }
+            if (component->enabled_ && component->owner_->isActiveInHierarchy())
+                component->onUpdate(deltaTime);
+        }
+    } catch (...) {
+        updating_ = false;
+        throw;
+    }
+    updating_ = false;
+    flushDestroyed();
+}

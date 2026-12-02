@@ -1,0 +1,38 @@
+#pragma once
+
+#include <filesystem>
+#include <glad/glad.h>
+#include <glm/glm.hpp>
+#include <string>
+#include <unordered_map>
+
+class ShaderProgram {
+public:
+    // ==============================
+    // Compilación y liberación
+    // ==============================
+    ShaderProgram(const std::filesystem::path& vertexFile, const std::filesystem::path& fragmentFile);
+    ShaderProgram(const ShaderProgram&) = delete;
+    ShaderProgram& operator=(const ShaderProgram&) = delete;
+    ~ShaderProgram();
+
+    // ==============================
+    // Uso y parámetros del programa
+    // ==============================
+    void use() const;
+    void setMatrix4(const std::string& name, const glm::mat4& value);
+    void setVector3(const std::string& name, const glm::vec3& value);
+
+    void setVector2(const std::string& name, const glm::vec2& value);
+    void setFloat(const std::string& name, float value);
+    void setInt(const std::string& name, int value);
+
+private:
+    // ==============================
+    // Estado y carga de shaders
+    // ==============================
+    GLuint program_ = 0;
+    std::unordered_map<std::string, GLint> uniforms_;
+    GLint uniformLocation(const std::string& name);
+    static GLuint compile(GLenum stage, const std::filesystem::path& path);
+};
