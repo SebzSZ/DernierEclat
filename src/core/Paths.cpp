@@ -7,9 +7,6 @@
 
 #include "core/Paths.h"
 
-// ==============================
-// Recursos junto al ejecutable
-// ==============================
 std::filesystem::path Paths::executableDirectory(const char* argument) {
 #ifdef _WIN32
     (void)argument;

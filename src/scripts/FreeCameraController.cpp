@@ -8,26 +8,19 @@
 namespace {
     class FreeCameraController final : public Component {
     public:
-        // ==============================
-        // Constructor
-        // ==============================
         FreeCameraController(Input& input, float speed, float sensitivity, float boost)
             : input_(input), speed_(speed), sensitivity_(sensitivity), boost_(boost) {}
 
     protected:
-        // ==============================
-        // Orientación inicial
-        // ==============================
+        // Recupera yaw y pitch de la orientación existente para evitar un salto al tomar el control.
         void onStart() override {
             const glm::vec3 forward = transform().rotation() * glm::vec3(0, 0, -1);
             yaw_ = glm::degrees(std::atan2(-forward.x, -forward.z));
             pitch_ = glm::degrees(std::asin(std::clamp(forward.y, -1.0f, 1.0f)));
+            // Evita alcanzar los polos, donde la orientación horizontal deja de ser única.
             pitch_ = std::clamp(pitch_, -89.0f, 89.0f);
         }
 
-        // ==============================
-        // Mirada y movimiento local
-        // ==============================
         void onUpdate(float deltaTime) override {
             if (!input_.isFocused()) return;
             if (input_.isMouseButtonDown(GLFW_MOUSE_BUTTON_RIGHT)) {
@@ -50,15 +43,13 @@ namespace {
                 const bool fast = input_.isKeyDown(GLFW_KEY_LEFT_SHIFT) || input_.isKeyDown(GLFW_KEY_RIGHT_SHIFT);
                 const float distance = speed_ * (fast ? boost_ : 1.0f) * deltaTime;
                 // Convierte dirección local a coordenadas del padre antes de trasladar.
+                // Normaliza para no aumentar la velocidad al combinar direcciones.
                 const glm::vec3 movement = transform().rotation() * glm::normalize(direction);
                 transform().translate(movement * distance);
             }
         }
 
     private:
-        // ==============================
-        // Estado interno
-        // ==============================
         Input& input_;
         float speed_;
         float sensitivity_;
@@ -66,9 +57,7 @@ namespace {
         float yaw_ = 0;
         float pitch_ = 0;
     };
-}
 
-namespace {
     // ==============================
     // Fábrica y registro del comportamiento
     // ==============================
@@ -77,5 +66,5 @@ namespace {
         return std::make_unique<FreeCameraController>(context.input, parameters.get("speed", 5.0f), parameters.get("sensitivity", 0.12f), parameters.get("boost", 3.0f));
     }
 
-    const BehaviorRegistration registration("FreeCamera", create);
+    const BehaviorRegistration registration("FreeCameraController", create);
 }

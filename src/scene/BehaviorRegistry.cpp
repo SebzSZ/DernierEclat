@@ -18,7 +18,7 @@ BehaviorRegistration::BehaviorRegistration(const char* name, Factory factory) no
 }
 
 // ==============================
-// Validación durante el arranque
+// Validación y construcción mediante fábricas
 // ==============================
 void BehaviorRegistry::validate() {
     for (auto* entry = BehaviorRegistration::head(); entry; entry = entry->next_) {
@@ -30,11 +30,7 @@ void BehaviorRegistry::validate() {
     }
 }
 
-// ==============================
-// Creación diferida mediante fábrica
-// ==============================
-std::unique_ptr<Component> BehaviorRegistry::create(const std::string& name, BehaviorContext& context,
-                                                    const BehaviorParameters& parameters) {
+std::unique_ptr<Component> BehaviorRegistry::create(const std::string& name, BehaviorContext& context, const BehaviorParameters& parameters) {
     validate();
     for (auto* entry = BehaviorRegistration::head(); entry; entry = entry->next_) {
         if (name != entry->name_) continue;

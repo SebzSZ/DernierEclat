@@ -1,46 +1,55 @@
-#include "core/Console.h"
-#include "core/Input.h"
+#include <cmath>
+#include <glm/gtc/constants.hpp>
+#include <memory>
+
 #include "scene/BehaviorRegistry.h"
 #include "scene/Transform.h"
 
 namespace {
     class OrbitController final : public Component {
     public:
-        // ==============================
-        // Constructor
-        // ==============================
-        OrbitController(Input& input, float speed) : input_(input), speed_(speed) {}
+        explicit OrbitController(float angularSpeed)
+            : angularSpeed_(angularSpeed) {}
 
     protected:
-        // ==============================
-        // Giro del pivote orbital
-        // ==============================
+        void onStart() override {
+            // La esfera es hija del cubo; su posición local define la órbita.
+            const glm::vec3 offset = transform().position();
+            radius_ = glm::length(glm::vec2(offset.x, offset.z));
+            height_ = offset.y;
+            angle_ = std::atan2(offset.z, offset.x);
+        }
+
         void onUpdate(float deltaTime) override {
-            if (input_.isKeyPressed(GLFW_KEY_P)) {
-                paused_ = !paused_;
-                Console::event("Órbita", paused_ ? "Pausada" : "Reanudada");
-            }
-            if (!paused_) transform().rotate(speed_ * deltaTime, {0, 1, 0});
+            angle_ = std::remainder(
+                angle_ + angularSpeed_ * deltaTime,
+                glm::two_pi<float>());
+
+            transform().setPosition({
+                radius_ * std::cos(angle_),
+                height_,
+                radius_ * std::sin(angle_)
+            });
         }
 
     private:
-        // ==============================
-        // Estado interno
-        // ==============================
-        Input& input_;
-        float speed_;
-        bool paused_ = false;
+        float angularSpeed_;
+        float radius_ = 0.0f;
+        float height_ = 0.0f;
+        float angle_ = 0.0f;
     };
-}
 
-namespace {
-    // ==============================
-    // Fábrica y registro del comportamiento
-    // ==============================
-    std::unique_ptr<Component> create(BehaviorContext& context, const BehaviorParameters& parameters) {
-        parameters.allowOnly({"degreesPerSecond"});
-        return std::make_unique<OrbitController>(context.input, parameters.get("degreesPerSecond", 40.0f));
+    std::unique_ptr<Component> createOrbitController(
+        BehaviorContext&,
+        const BehaviorParameters& parameters) {
+
+        parameters.allowOnly({"speed"});
+        const float speed = parameters.get("speed", 1.0f);
+
+        return std::make_unique<OrbitController>(speed);
     }
 
-    const BehaviorRegistration registration("Orbit", create);
+    const BehaviorRegistration registration(
+        "OrbitController",
+        createOrbitController);
 }

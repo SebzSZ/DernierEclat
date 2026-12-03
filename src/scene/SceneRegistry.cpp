@@ -14,11 +14,12 @@ const SceneRegistration*& SceneRegistration::head() {
 
 SceneRegistration::SceneRegistration(const char* name, Builder builder) noexcept
     : name_(name), builder_(builder), next_(head()) {
+    // Antes de main solo se enlazan descriptores: no se monta la escena ni se usa OpenGL.
     head() = this;
 }
 
 // ==============================
-// Validación durante el arranque
+// Validación y montaje de la escena inicial
 // ==============================
 void SceneRegistry::validate() {
     for (auto* entry = SceneRegistration::head(); entry; entry = entry->next_) {
@@ -30,9 +31,6 @@ void SceneRegistry::validate() {
     }
 }
 
-// ==============================
-// Montaje de la única escena inicial
-// ==============================
 void SceneRegistry::build(const std::string& name, Application& app, const std::filesystem::path& assets) {
     validate();
     if (app.scene().objectCount() != 0)

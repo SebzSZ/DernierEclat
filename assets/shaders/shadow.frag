@@ -1,6 +1,4 @@
 #version 330 core
 
-// ==============================
-// Solo se escribe profundidad
-// ==============================
+// La pasada no produce color; la profundidad rasterizada se escribe en el attachment de profundidad.
 void main() {}

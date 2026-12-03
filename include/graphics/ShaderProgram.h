@@ -20,6 +20,8 @@ public:
     // Uso y parámetros del programa
     // ==============================
     void use() const;
+    // Requieren activar previamente este programa con use().
+    // Los uniforms sin ubicación válida se ignoran.
     void setMatrix4(const std::string& name, const glm::mat4& value);
     void setVector3(const std::string& name, const glm::vec3& value);
 

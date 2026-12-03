@@ -4,14 +4,13 @@
 
 #include "scene/Component.h"
 
-struct ShadowSettings {
+struct DirectionalShadowSettings {
     // ==============================
-    // Resolución, filtrado y volumen fijo
+    // Bias y volumen fijo de la luz
     // ==============================
-    int resolution = 1024;
-    bool filtered = true;
-    float minimumBias = 0.0003f;
-    float slopeBias = 0.0015f;
+    bool enabled = true;
+    float minimumBias = 0.0008f;
+    float slopeBias = 0.004f;
     glm::vec3 center{0.0f, 2.0f, 0.0f};
     float halfExtent = 15.0f;
     float distance = 25.0f;
@@ -22,12 +21,12 @@ struct ShadowSettings {
 class DirectionalLight final : public Component {
 public:
     // ==============================
-    // Parámetros de la única luz direccional
+    // Parámetros y proyección de la luz
     // ==============================
     glm::vec3 color{1.0f};
     float intensity = 0.9f;
     float ambient = 0.12f;
-    ShadowSettings shadows;
+    DirectionalShadowSettings shadows;
     glm::vec3 direction() const;
     glm::mat4 lightSpaceMatrix() const;
 };

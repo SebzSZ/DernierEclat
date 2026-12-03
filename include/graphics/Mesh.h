@@ -6,7 +6,7 @@
 #include <vector>
 
 // ==============================
-// Datos independientes
+// Geometría en CPU
 // ==============================
 struct Vertex {
     glm::vec3 position;
@@ -24,6 +24,7 @@ public:
     // ==============================
     // Creación y liberación de buffers
     // ==============================
+    // Sube los datos a GPU; no conserva una referencia al MeshData recibido.
     explicit Mesh(const MeshData& data);
     Mesh(const Mesh&) = delete;
     Mesh& operator=(const Mesh&) = delete;

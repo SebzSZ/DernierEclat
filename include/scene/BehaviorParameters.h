@@ -22,9 +22,7 @@ public:
         return found != values_.end() ? found->second : fallback;
     }
 
-    // ==============================
-    // Detección de nombres incorrectos
-    // ==============================
+    // Rechaza nombres desconocidos; no exige su presencia ni valida valores numéricos.
     void allowOnly(std::initializer_list<const char*> names) const {
         for (const auto& value : values_) {
             bool accepted = false;
@@ -36,8 +34,5 @@ public:
     }
 
 private:
-    // ==============================
-    // Estado interno
-    // ==============================
     Values values_;
 };

@@ -16,21 +16,16 @@ class Scene;
 class GameObject {
 public:
     // ==============================
-    // Identificación
+    // Identidad y acceso al objeto
     // ==============================
     using ID = std::uint64_t;
     ID id() const { return id_; }
 
-    // ==============================
-    // Constructor y destructor
-    // ==============================
     GameObject(const GameObject&) = delete;
     GameObject& operator=(const GameObject&) = delete;
-    ~GameObject() = default;
+    ~GameObject();
+    const std::vector<GameObject*>& children() const { return children_; }
 
-    // ==============================
-    // Acceso al objeto
-    // ==============================
     const std::string& name() const { return name_; }
     Scene& scene() const { return *scene_; }
     Transform& transform() { return transform_; }
@@ -40,6 +35,8 @@ public:
     // ==============================
     // Jerarquía y estado
     // ==============================
+    // Conserva la transformación local al cambiar de padre; la transformación
+    // mundial puede cambiar. No admite ciclos ni padres de otra escena.
     void setParent(GameObject* parent);
     void setParent(GameObject& parent) { setParent(&parent); }
     bool isActive() const { return isActive_; }
@@ -50,10 +47,10 @@ public:
     // ==============================
     // Componentes
     // ==============================
-    // Recibe propiedad de un componente construido por una fabrica.
+    // Recibe la propiedad de un componente construido por una fábrica.
     Component& addComponent(std::unique_ptr<Component> component);
 
-    // Conserva la API tipada para clases cuya definicion es visible.
+    // Construye y adjunta el componente cuando su tipo concreto es visible.
     template<class T, class... Args> T& addComponent(Args&&... args) {
         static_assert(std::is_base_of<Component, T>::value, "T debe heredar de Component");
         if (pendingDestroy_)
@@ -63,6 +60,7 @@ public:
         addComponent(std::move(component));
         return result;
     }
+    // Devuelve la primera coincidencia compatible, aunque esté deshabilitada.
     template<class T> T* getComponent() {
         static_assert(std::is_base_of<Component, T>::value, "[GameObject] T debe heredar de Component");
         for (auto& c : components_) {
@@ -80,6 +78,7 @@ private:
     void detachForDestruction() {
         parent_ = nullptr;
         transform_.parent_ = nullptr;
+        children_.clear();
     }
     GameObject(Scene& scene, ID id, std::string name);
     Scene* scene_;
@@ -89,5 +88,8 @@ private:
     GameObject* parent_ = nullptr;
     bool isActive_ = true;
     bool pendingDestroy_ = false;
+    // La escena posee este objeto y el objeto posee sus componentes.
+    // Los enlaces padre/hijos no transfieren propiedad ni prolongan su vida.
     std::vector<std::unique_ptr<Component>> components_;
+    std::vector<GameObject*> children_;
 };

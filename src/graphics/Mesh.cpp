@@ -5,7 +5,7 @@
 #include "graphics/Mesh.h"
 
 // ==============================
-// Creación de buffers
+// Gestión de geometría en GPU
 // ==============================
 Mesh::Mesh(const MeshData& data) {
     if (data.vertices.empty() || data.indices.empty() || data.indices.size() % 3 != 0)
@@ -23,9 +23,12 @@ Mesh::Mesh(const MeshData& data) {
     glBindVertexArray(vao_);
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
     glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(data.vertices.size() * sizeof(Vertex)), data.vertices.data(), GL_STATIC_DRAW);
+    // El binding del EBO queda asociado al VAO para las llamadas de dibujo posteriores.
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo_);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(data.indices.size() * sizeof(std::uint32_t)), data.indices.data(), GL_STATIC_DRAW);
 
+    // Contrato con los vertex shaders: 0 = posición, 1 = normal, 2 = UV.
+    // offsetof respeta la disposición real de Vertex, incluido cualquier relleno.
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, position)));
     glEnableVertexAttribArray(1);
@@ -36,18 +39,12 @@ Mesh::Mesh(const MeshData& data) {
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
-// ==============================
-// Liberación de buffers
-// ==============================
 Mesh::~Mesh() {
     glDeleteBuffers(1, &ebo_);
     glDeleteBuffers(1, &vbo_);
     glDeleteVertexArrays(1, &vao_);
 }
 
-// ==============================
-// Dibujo de triángulos
-// ==============================
 void Mesh::draw() const {
     glBindVertexArray(vao_);
     glDrawElements(GL_TRIANGLES, indexCount_, GL_UNSIGNED_INT, nullptr);

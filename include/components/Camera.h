@@ -9,13 +9,12 @@ public:
     // ==============================
     // Perspectiva
     // ==============================
+    // FOV vertical en grados; planos cercano y lejano en unidades del mundo.
     Camera(float fieldOfView, float nearPlane, float farPlane);
     void setPerspective(float fieldOfView, float nearPlane, float farPlane);
     glm::mat4 projectionMatrix(float aspectRatio) const;
 
-    // ==============================
-    // Vista desde el Transform
-    // ==============================
+    // Requiere una transformación mundial invertible; incluye la escala heredada.
     glm::mat4 viewMatrix() const;
 
 private:

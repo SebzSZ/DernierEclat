@@ -4,17 +4,31 @@
 #include <stdexcept>
 #include <vector>
 
+#include "graphics/LightingSettings.h"
 #include "graphics/ShaderProgram.h"
 
 // ==============================
-// Carga y compilación de una etapa
+// Construcción y liberación del programa
 // ==============================
 GLuint ShaderProgram::compile(GLenum stage, const std::filesystem::path& path) {
     std::ifstream file(path);
     if (!file) throw std::runtime_error("[Shader] No se pudo abrir: " + path.u8string());
     std::ostringstream buffer;
     buffer << file.rdbuf();
-    const std::string source = buffer.str();
+    std::string source = buffer.str();
+    const auto versionEnd = source.find('\n');
+    if (versionEnd == std::string::npos)
+        throw std::runtime_error("[Shader] Falta la directiva #version.");
+
+    const std::string defines =
+        "#define MAX_DIRECTIONAL_LIGHTS " +
+        std::to_string(LightingSettings::MaxDirectionalLights) + "\n" +
+        "#define MAX_POINT_LIGHTS " +
+        std::to_string(LightingSettings::MaxPointLights) + "\n" +
+        "#define MAX_SPOT_LIGHTS " +
+        std::to_string(LightingSettings::MaxSpotLights) + "\n";
+
+    source.insert(versionEnd + 1, defines);
     const char* text = source.c_str();
     const GLuint shader = glCreateShader(stage);
     if (!shader) throw std::runtime_error("[Shader] No se pudo crear: " + path.u8string());
@@ -33,9 +47,6 @@ GLuint ShaderProgram::compile(GLenum stage, const std::filesystem::path& path) {
     return shader;
 }
 
-// ==============================
-// Enlace del programa
-// ==============================
 ShaderProgram::ShaderProgram(const std::filesystem::path& vertexFile, const std::filesystem::path& fragmentFile) {
     GLuint vertex = 0;
     GLuint fragment = 0;
@@ -58,56 +69,64 @@ ShaderProgram::ShaderProgram(const std::filesystem::path& vertexFile, const std:
                                      + fragmentFile.u8string() + "):\n" + log.data());
         }
     } catch (...) {
+        // Si la construcción falla, el destructor de ShaderProgram no se ejecuta.
+        // Libera los recursos creados parcialmente antes de propagar el error.
         if (program_) glDeleteProgram(program_);
         if (vertex) glDeleteShader(vertex);
         if (fragment) glDeleteShader(fragment);
         throw;
     }
+    // El programa enlazado conserva su ejecutable; ya no necesita mantener
+    // los objetos de las etapas vertex y fragment.
     glDetachShader(program_, vertex);
     glDetachShader(program_, fragment);
     glDeleteShader(vertex);
     glDeleteShader(fragment);
 }
 
-// ==============================
-// Liberación del programa
-// ==============================
 ShaderProgram::~ShaderProgram() {
     glDeleteProgram(program_);
 }
 
 // ==============================
-// Uso y envío de parámetros
+// Activación y actualización de uniforms
 // ==============================
 void ShaderProgram::use() const { glUseProgram(program_); }
 
 GLint ShaderProgram::uniformLocation(const std::string& name) {
     const auto found = uniforms_.find(name);
-    if (found != uniforms_.end()) return found->second;
+    if (found != uniforms_.end()) {
+        return found->second;
+    }
+
+    // También conserva -1: los uniforms ausentes o eliminados por el compilador
+    // no necesitan volver a consultarse en cada dibujo.
     const GLint location = glGetUniformLocation(program_, name.c_str());
-    if (location < 0) throw std::runtime_error("[Shader] Uniform ausente o inactivo: " + name);
     uniforms_.emplace(name, location);
     return location;
 }
 
 void ShaderProgram::setMatrix4(const std::string& name, const glm::mat4& value) {
-    glUniformMatrix4fv(uniformLocation(name), 1, GL_FALSE, glm::value_ptr(value));
+    const GLint location = uniformLocation(name);
+    if (location >= 0) glUniformMatrix4fv(location, 1, GL_FALSE, glm::value_ptr(value));
 }
 
 void ShaderProgram::setVector3(const std::string& name, const glm::vec3& value) {
-    glUniform3fv(uniformLocation(name), 1, glm::value_ptr(value));
+    const GLint location = uniformLocation(name);
+    if (location >= 0) glUniform3fv(location, 1, glm::value_ptr(value));
 }
 
-
-// ==============================
-// Parámetros de materiales y texturas
-// ==============================
 void ShaderProgram::setVector2(const std::string& name, const glm::vec2& value) {
-    glUniform2fv(uniformLocation(name), 1, glm::value_ptr(value));
+    const GLint location = uniformLocation(name);
+    if (location >= 0) glUniform2fv(location, 1, glm::value_ptr(value));
 }
+
 void ShaderProgram::setFloat(const std::string& name, float value) {
-    glUniform1f(uniformLocation(name), value);
+    const GLint location = uniformLocation(name);
+    if (location >= 0) glUniform1f(location, value);
 }
+
 void ShaderProgram::setInt(const std::string& name, int value) {
-    glUniform1i(uniformLocation(name), value);
+    const GLint location = uniformLocation(name);
+    if (location >= 0) glUniform1i(location, value);
 }

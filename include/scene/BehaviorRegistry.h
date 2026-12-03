@@ -7,17 +7,16 @@
 #include "scene/BehaviorParameters.h"
 
 class Input;
+struct LightingSettings;
 
-// ==============================
-// Servicios disponibles al construir comportamientos
-// ==============================
+// Servicios prestados por Application; el contexto no transfiere su propiedad.
 struct BehaviorContext {
     Input& input;
+    LightingSettings& lighting;
 };
 
-// ==============================
-// Declaración local de una fábrica
-// ==============================
+// Enlaza un descriptor sin construir componentes. El descriptor y su nombre
+// deben permanecer vivos mientras se use el registro; aquí se declaran estáticos.
 class BehaviorRegistration {
 public:
     using Factory = std::unique_ptr<Component> (*)(BehaviorContext&, const BehaviorParameters&);
@@ -39,6 +38,5 @@ public:
     // Consulta y construcción
     // ==============================
     static void validate();
-    static std::unique_ptr<Component> create(const std::string& name, BehaviorContext& context,
-                                             const BehaviorParameters& parameters = {});
+    static std::unique_ptr<Component> create(const std::string& name, BehaviorContext& context, const BehaviorParameters& parameters = {});
 };

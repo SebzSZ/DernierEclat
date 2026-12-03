@@ -6,6 +6,7 @@
 // ==============================
 // Acceso al objeto propietario
 // ==============================
+// El propietario se asigna al adjuntar el componente, después de construirlo.
 GameObject& Component::object() const {
     if (!owner_) {
         throw std::runtime_error("[Component] El componente no tiene un GameObject propietario");

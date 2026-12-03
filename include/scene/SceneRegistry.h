@@ -5,9 +5,8 @@
 
 class Application;
 
-// ==============================
-// Declaración local del montaje de una escena
-// ==============================
+// Enlaza un montaje sin ejecutarlo. El descriptor y su nombre deben permanecer
+// vivos mientras se use el registro; aquí se declaran estáticos.
 class SceneRegistration {
 public:
     using Builder = void (*)(Application&, const std::filesystem::path&);

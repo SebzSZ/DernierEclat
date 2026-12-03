@@ -25,8 +25,12 @@ void Transform::setScale(const glm::vec3& value) {
     scale_ = value;
 }
 
+void Transform::setScale(float uniform) {
+    scale_ = glm::vec3(uniform);
+}
+
 // ==============================
-// Movimiento local
+// Traslación en el padre y rotación local
 // ==============================
 void Transform::translate(const glm::vec3& offset) {
     // El desplazamiento se expresa en los ejes del padre.
@@ -50,9 +54,11 @@ glm::mat4 Transform::localMatrix() const {
     const auto rotation = glm::mat4_cast(rotation_);
     const auto scale = glm::scale(glm::mat4(1.0f), scale_);
 
+    // Con vectores columna, T * R * S aplica primero escala, después giro y traslación.
     return translation * rotation * scale;
 }
 
+// Compone los ancestros recursivamente en cada consulta; no mantiene una caché.
 glm::mat4 Transform::worldMatrix() const {
     return parent_ ? parent_->worldMatrix() * localMatrix() : localMatrix();
 }

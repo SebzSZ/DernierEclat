@@ -17,6 +17,7 @@ public:
     // ==============================
     // Acceso al objeto y estado
     // ==============================
+    // Requieren haber adjuntado el componente: no están disponibles en su constructor.
     GameObject& object() const;
     Transform& transform() const;
 
@@ -27,7 +28,9 @@ protected:
     // ==============================
     // Ciclo de vida
     // ==============================
+    // Se ejecuta una vez al llegar al componente habilitado en una jerarquía activa.
     virtual void onStart() {}
+    // Recibe tiempo en segundos; solo se invoca mientras componente y jerarquía están activos.
     virtual void onUpdate(float deltaTime) { (void)deltaTime; }
 
 private:

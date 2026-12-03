@@ -15,12 +15,12 @@ public:
     Transform& operator=(const Transform&) = delete;
 
     // ==============================
-    // Atributos
+    // Consulta de la transformación local
     // ==============================
     const glm::vec3& position() const { return position_; }
     const glm::quat& rotation() const { return rotation_; }
     const glm::vec3& scale() const { return scale_; }
-    
+
     // ==============================
     // Transformaciones locales
     // ==============================
@@ -28,11 +28,14 @@ public:
     void setRotation(const glm::quat& value);
     void setRotation(const glm::vec3& degrees);
     void setScale(const glm::vec3& value);
-    
+    void setScale(float uniform);
+
     // ==============================
-    // Movimiento local
+    // Traslación en el padre y rotación local
     // ==============================
+    // offset se expresa en los ejes del padre; en un objeto raíz, en los del mundo.
     void translate(const glm::vec3& offset);
+    // El ángulo se expresa en grados y el eje pertenece al espacio local del objeto.
     void rotate(float degrees, const glm::vec3& axis);
 
     // ==============================

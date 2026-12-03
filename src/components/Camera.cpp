@@ -25,9 +25,8 @@ glm::mat4 Camera::projectionMatrix(float aspectRatio) const {
     return glm::perspective(glm::radians(fieldOfView_), aspectRatio, nearPlane_, farPlane_);
 }
 
-// ==============================
-// Transformación inversa de la cámara
-// ==============================
+// Invierte la transformación mundial completa, incluida la escala heredada.
+// El Transform de la cámara debe producir una matriz invertible.
 glm::mat4 Camera::viewMatrix() const {
     return glm::inverse(transform().worldMatrix());
 }

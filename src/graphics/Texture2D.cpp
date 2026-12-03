@@ -9,10 +9,8 @@
 
 #include "graphics/Texture2D.h"
 
-// ==============================
-// Decodificación y carga a la GPU
-// ==============================
-Texture2D::Texture2D(const std::filesystem::path& path) {
+// La carga requiere un contexto OpenGL activo; el objeto conserva la textura resultante.
+Texture2D::Texture2D(const std::filesystem::path& path, TextureColorSpace colorSpace) {
     std::ifstream file(path, std::ios::binary);
     if (!file) throw std::runtime_error("[Texture] No se pudo abrir: " + path.u8string());
     const std::vector<unsigned char> bytes{std::istreambuf_iterator<char>(file), {}};
@@ -20,8 +18,7 @@ Texture2D::Texture2D(const std::filesystem::path& path) {
         throw std::runtime_error("[Texture] Archivo vacio o demasiado grande: " + path.u8string());
     int width = 0, height = 0, channels = 0;
     using Pixels = std::unique_ptr<stbi_uc, decltype(&stbi_image_free)>;
-    Pixels pixels(stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()),
-                                       &width, &height, &channels, STBI_rgb_alpha), stbi_image_free);
+    Pixels pixels(stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()), &width, &height, &channels, STBI_rgb_alpha), stbi_image_free);
     if (!pixels) {
         const char* reason = stbi_failure_reason();
         throw std::runtime_error("[Texture] " + path.u8string() + ": " + (reason ? reason : "imagen invalida"));
@@ -31,18 +28,22 @@ Texture2D::Texture2D(const std::filesystem::path& path) {
     if (width > maximum || height > maximum)
         throw std::runtime_error("[Texture] La imagen supera GL_MAX_TEXTURE_SIZE: " + path.u8string());
 
+    // Adapta la orientación de la imagen a las UV usadas por las mallas.
     // Invierte las filas sin modificar el estado global de stb_image.
     const std::size_t row = static_cast<std::size_t>(width) * 4;
     for (int y = 0; y < height / 2; ++y)
-        std::swap_ranges(pixels.get() + y * row, pixels.get() + (y + 1) * row,
-                         pixels.get() + (height - y - 1) * row);
+        std::swap_ranges(pixels.get() + y * row, pixels.get() + (y + 1) * row, pixels.get() + (height - y - 1) * row);
+    // La carga recupera el binding de esta unidad y la alineación de transferencia
+    // para no alterar las operaciones que dependan de ese estado.
     GLint previous = 0, alignment = 0;
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &previous);
     glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
     glGenTextures(1, &texture_);
     glBindTexture(GL_TEXTURE_2D, texture_);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.get());
+    // sRGB decodifica RGB a lineal al muestrear; Linear conserva los valores almacenados.
+    const GLenum internalFormat = (colorSpace == TextureColorSpace::sRGB) ? GL_SRGB8_ALPHA8 : GL_RGBA8;
+    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.get());
     glGenerateMipmap(GL_TEXTURE_2D);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);

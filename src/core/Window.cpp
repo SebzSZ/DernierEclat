@@ -8,7 +8,7 @@
 // ==============================
 Window::Window(int width, int height, const std::string& title)
     : width_(width), height_(height), title_(title) {}
-    
+
 Window::~Window() {
     if (window_)
         glfwDestroyWindow(window_);
@@ -28,17 +28,17 @@ void Window::initialize() {
     if (!glfwInit())
         throw std::runtime_error("[Window] No se pudo inicializar GLFW.");
     glfwInitialized_ = true;
-    
+
     // Versión de OpenGL 3.3 con Core Profile
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    glfwWindowHint(GLFW_SAMPLES, 4);
+    glfwWindowHint(GLFW_SRGB_CAPABLE, GLFW_TRUE);
 #ifdef __APPLE__
-    // Para MacOS, se requiere habilitar la compatibilidad hacia adelante
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
 #endif
 
-    // Crear la ventana
     window_ = glfwCreateWindow(width_, height_, title_.c_str(), nullptr, nullptr);
     if (!window_)
         throw std::runtime_error("[Window] No se pudo crear la ventana.");
@@ -49,23 +49,23 @@ void Window::initialize() {
     glfwSetWindowUserPointer(window_, this);
     glfwSetFramebufferSizeCallback(window_, framebufferSizeCallback);
 
-    // Cargar GLAD
+    // GLAD obtiene las funciones del controlador después de activar el contexto.
     if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
         throw std::runtime_error("[Window] No se pudo cargar GLAD.");
 
-    // Obtener el tamaño del framebuffer
+    // El framebuffer se mide en píxeles y puede diferir del tamaño lógico de la ventana
+    // por el escalado de pantalla; sus dimensiones gobiernan viewport y proyección.
     glfwGetFramebufferSize(window_, &framebufferWidth_, &framebufferHeight_);
     glViewport(0, 0, framebufferWidth_, framebufferHeight_);
 
-    // Test de profundidad
     glEnable(GL_DEPTH_TEST);
+    glEnable(GL_MULTISAMPLE);
 
-    // Información de la ventana
     printSystemInfo();
 }
 
 // ==============================
-// Configuración de la ventana
+// Presentación y procesamiento de eventos
 // ==============================
 void Window::swapBuffers() {
     if (!window_)
@@ -77,7 +77,7 @@ void Window::swapBuffers() {
 void Window::pollEvents() {
     if (!window_)
         throw std::runtime_error("[Window] La ventana no ha sido inicializada.");
-    
+
     glfwPollEvents();
 }
 
@@ -118,6 +118,7 @@ void Window::glfwErrorCallback(int code, const char* description) {
 }
 
 void Window::framebufferSizeCallback(GLFWwindow* window, GLint width, GLint height) {
+    // El user pointer conecta el callback de GLFW con la instancia propietaria.
     auto* self = static_cast<Window*>(glfwGetWindowUserPointer(window));
     if (self) {
         self->framebufferWidth_ = width;
@@ -127,7 +128,7 @@ void Window::framebufferSizeCallback(GLFWwindow* window, GLint width, GLint heig
 }
 
 // ==============================
-// Cerrar ventana
+// Consulta y solicitud de cierre
 // ==============================
 bool Window::shouldClose() const {
     if (!window_)

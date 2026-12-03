@@ -6,7 +6,7 @@
 
 namespace {
     // ==============================
-    // Construcción de una cara cuadrada
+    // Generación de geometría en CPU
     // ==============================
     void addFace(MeshData& data, glm::vec3 center, glm::vec3 right, glm::vec3 up, glm::vec3 normal) {
         const auto first = static_cast<std::uint32_t>(data.vertices.size());
@@ -17,9 +17,7 @@ namespace {
         data.indices.insert(data.indices.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
     }
 
-    // ==============================
-    // Cubo centrado de lado uno
-    // ==============================
+    // Cubo centrado de lado uno; cada cara tiene vértices propios para sus normales y UV.
     MeshData cube() {
         MeshData data;
         addFace(data, {0, 0, 0.5f}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1});
@@ -31,9 +29,7 @@ namespace {
         return data;
     }
 
-    // ==============================
-    // Esfera de diámetro uno
-    // ==============================
+    // Esfera de diámetro uno con normales radiales.
     MeshData sphere(unsigned slices, unsigned stacks) {
         if (slices < 3 || stacks < 2)
             throw std::invalid_argument("[Primitives] Esfera: fragmentos muy pequeños.");
@@ -42,6 +38,7 @@ namespace {
         for (unsigned i = 0; i <= stacks; ++i) {
             const float v = static_cast<float>(i) / stacks;
             const float theta = v * glm::pi<float>();
+            // Duplica la costura para asignar UV 0 y 1 a la misma posición geométrica.
             for (unsigned j = 0; j <= slices; ++j) {
                 const float u = static_cast<float>(j) / slices;
                 const float phi = u * glm::two_pi<float>();
@@ -63,9 +60,6 @@ namespace {
     }
 }
 
-// ==============================
-// Selección del generador
-// ==============================
 MeshData Primitives::create(PrimitiveType type, unsigned slices, unsigned stacks) {
     switch (type) {
     case PrimitiveType::Cube: return cube();

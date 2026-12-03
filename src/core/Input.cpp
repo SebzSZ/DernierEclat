@@ -1,9 +1,12 @@
 #include "core/Input.h"
 
 // ==============================
-// Constructor y destructor
+// Inicialización y liberación de la entrada
 // ==============================
 Input::Input(GLFWwindow* window) : window_(window) {
+    // Conserva pulsaciones breves hasta consultarlas en el siguiente muestreo.
+    glfwSetInputMode(window_, GLFW_STICKY_KEYS, GLFW_TRUE);
+    glfwSetInputMode(window_, GLFW_STICKY_MOUSE_BUTTONS, GLFW_TRUE);
     glfwGetCursorPos(window_, &lastX_, &lastY_);
 }
 
@@ -17,7 +20,10 @@ Input::~Input() {
 void Input::update() {
     // Guardar el estado anterior para detectar nuevas pulsaciones
     previous_ = current_;
+    previousMouseButtons_ = mouseButtons_;
     focused_ = glfwGetWindowAttrib(window_, GLFW_FOCUSED) == GLFW_TRUE;
+    // Protocolo del fotograma: update(), comportamientos y finishFrame().
+    // La captura debe solicitarse de nuevo; si nadie la pide, se libera al terminar.
     captureRequested_ = false;
     mouseDelta_ = glm::vec2(0.0f);
 
@@ -62,6 +68,11 @@ bool Input::isMouseButtonDown(int button) const {
 
 bool Input::isValidKey(int key) {
     return key >= GLFW_KEY_SPACE && key <= GLFW_KEY_LAST;
+}
+
+bool Input::isMouseButtonPressed(int button) const {
+    return button >= 0 && button <= GLFW_MOUSE_BUTTON_LAST
+        && mouseButtons_[button] && !previousMouseButtons_[button];
 }
 
 // ==============================

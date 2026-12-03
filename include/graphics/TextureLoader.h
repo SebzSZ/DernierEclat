@@ -8,13 +8,9 @@
 
 class TextureLoader {
 public:
-    // ==============================
-    // Imágenes de color compartidas
-    // ==============================
-    std::shared_ptr<Texture2D> load(const std::filesystem::path& path);
+    std::shared_ptr<Texture2D> load(const std::filesystem::path& path, TextureColorSpace colorSpace = TextureColorSpace::sRGB);
+
 private:
-    // ==============================
-    // Caché sin prolongar la vida de los recursos
-    // ==============================
+    // Reutiliza texturas vivas sin impedir su liberación cuando dejan de tener propietarios.
     std::unordered_map<std::string, std::weak_ptr<Texture2D>> cache_;
 };

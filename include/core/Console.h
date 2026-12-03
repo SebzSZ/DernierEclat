@@ -1,4 +1,5 @@
 #pragma once
+
 #include <iomanip>
 #include <iostream>
 #include <locale>
@@ -16,7 +17,8 @@ namespace Console {
     inline void end() { std::cout << std::string(72, '=') << "\n\n"; }
     inline void group(const std::string& title) { std::cout << "\n  [ " << title << " ]\n"; }
     inline void field(const std::string& label, const std::string& value) {
-        // Cuenta caracteres UTF-8 para alinear etiquetas españolas con acentos.
+        // Cuenta puntos de código UTF-8 ignorando bytes de continuación. Aproxima
+        // la alineación de estas etiquetas; no mide grafemas ni anchura visual general.
         std::size_t columns = 0;
         for (unsigned char c : label)
             if ((c & 0xC0) != 0x80) ++columns;
@@ -35,9 +37,7 @@ namespace Console {
         std::cerr << "[!] " << category << " | " << message << '\n';
     }
 
-    // ==============================
-    // Números sin modificar el formato global
-    // ==============================
+    // Formatea con locale propio sin modificar la configuración global de la salida.
     inline std::string number(float value) {
         std::ostringstream text;
         text.imbue(std::locale::classic());

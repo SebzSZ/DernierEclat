@@ -15,23 +15,23 @@ public:
     // ==============================
     // Constructor y ejecución
     // ==============================
-    static int launch(char* argv[], const std::string& initialScene);
     Application();
-    void run();
     Application(const Application&) = delete;
     Application& operator=(const Application&) = delete;
+    // Punto de entrada de la aplicación para iniciar una escena concreta.
+    static int launch(char* argv[], const std::string& initialScene);
+    void run();
 
     // ==============================
     // Acceso a los sistemas
     // ==============================
+    // Acceso a la configuración global de sombras del renderizador.
+    LightingSettings& lightingSettings() { return renderer_.lightingSettings(); }
     TextureLoader& textures() { return textures_; }
     Scene& scene() { return scene_; }
     Input& input() { return *input_; }
     void setActiveCamera(GameObject::ID camera);
 
-    // ==============================
-    // Asignación de comportamientos registrados
-    // ==============================
     Component& addBehavior(GameObject& object, const std::string& name, const BehaviorParameters& parameters = {});
 
 private:
