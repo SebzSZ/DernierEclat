@@ -14,8 +14,8 @@
 #include "scene/Scene.h"
 
 namespace {
-    constexpr unsigned int DirectionalShadowUnit = 1;
-    constexpr unsigned int SpotShadowBaseUnit = 2;
+    constexpr unsigned int DirectionalShadowUnit = 5; // 0..4: mapas de material
+    constexpr unsigned int SpotShadowBaseUnit = 6;
     constexpr unsigned int PointShadowBaseUnit =
         SpotShadowBaseUnit + LightingSettings::MaxSpotLights;
     constexpr unsigned int TextureUnitCount =
@@ -45,6 +45,15 @@ namespace {
 
     // Proyectar sombras depende de castsShadow(), no del modelo de iluminación.
     // También se exige un Material presente y habilitado, incluso para objetos unlit.
+    void bindSurface(const Material& material, ShaderProgram& shader) {
+        shader.setInt("uAlbedo",0);
+        shader.setInt("uHasTexture",material.texture()?1:0);
+        shader.setVector2("uTiling",material.tiling());
+        shader.setInt("uAlphaMask",material.alphaMode()==AlphaMode::Mask?1:0);
+        shader.setFloat("uAlphaCutoff",material.alphaCutoff());
+        if (material.texture()) material.texture()->bind(0);
+        else { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,0); }
+    }
     void drawCasters(Scene& scene, ShaderProgram& shader) {
         for (const auto& entry : scene.objects()) {
             if (!entry->isActiveInHierarchy()) continue;
@@ -57,6 +66,8 @@ namespace {
             }
 
             shader.setMatrix4("uModel", entry->transform().worldMatrix());
+            bindSurface(*material,shader);
+            mesh->bindSkin(shader);
             mesh->mesh().draw();
         }
     }
@@ -245,7 +256,7 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height)
     // ==============================
     // Vinculación de mapas para iluminación
     // ==============================
-    // Convención compartida con los shaders: 0 = albedo, 1 = sombra direccional,
+    // Convención: 0..4 = material, 5 = sombra direccional,
     // después los mapas spotlight y, finalmente, los mapas puntuales.
     if (directionalShadow) {
         directionalMaps_[0].bind(DirectionalShadowUnit);
@@ -312,6 +323,7 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height)
         shader.setMatrix4("uView", view);
         shader.setMatrix4("uProjection", projection);
         shader.setVector3("uColor", material->color());
+        bindSurface(*material,shader);
 
         if (material->shading() == ShadingModel::BlinnPhong) {
             // lit.vert necesita invertir la matriz de normales; una escala singular lo impide.
@@ -336,7 +348,28 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height)
                 glBindTexture(GL_TEXTURE_2D, 0);
             }
 
+            const std::shared_ptr<Texture2D> maps[]={
+                material->normalMap(),material->heightMap(),material->occlusionMap(),material->specularMap()};
+            const char* samplers[]={"uNormalMap","uHeightMap","uOcclusionMap","uSpecularMap"};
+            const char* enabled[]={"uHasNormal","uHasHeight","uHasOcclusion","uHasSpecular"};
+            for (unsigned i=0;i<4;++i) {
+                shader.setInt(samplers[i],static_cast<int>(i+1));
+                shader.setInt(enabled[i],maps[i] && !maps[i]->isMissing()?1:0);
+                if(maps[i]) maps[i]->bind(i+1);
+                else { glActiveTexture(GL_TEXTURE0+i+1); glBindTexture(GL_TEXTURE_2D,0); }
+            }
+            shader.setFloat("uNormalStrength",material->normalStrength());
+            shader.setFloat("uHeightScale",material->heightScale());
+            shader.setFloat("uOcclusionStrength",material->occlusionStrength());
+            shader.setInt("uFlipNormalY",material->flipNormalY()?1:0);
+            shader.setVector3("uSpecularColor",material->specularColor());
             shader.setInt("uDirectionalMap", DirectionalShadowUnit);
+            // Todos los samplers activos deben tener unidades de tipo compatible,
+            // incluso las luces que no participan en este fotograma.
+            for (unsigned i=0;i<LightingSettings::MaxPointLights;++i)
+                shader.setInt("uPointMaps["+std::to_string(i)+"]",static_cast<int>(PointShadowBaseUnit+i));
+            for (unsigned i=0;i<LightingSettings::MaxSpotLights;++i)
+                shader.setInt("uSpotMaps["+std::to_string(i)+"]",static_cast<int>(SpotShadowBaseUnit+i));
             shader.setInt("uFiltered", lighting_.filtered ? 1 : 0);
 
             // El ambiente se suma una sola vez; sin direccional activa se usa 0.12.
@@ -421,6 +454,7 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height)
             }
         }
 
+        drawable->bindSkin(shader);
         drawable->mesh().draw();
     }
 }

@@ -2,6 +2,7 @@
 #include <stdexcept>
 
 #include "scene/Scene.h"
+#include "components/Animator.h"
 
 Scene::~Scene() {
     // Rompe primero los enlaces de jerarquía para que ningún destructor
@@ -84,6 +85,12 @@ void Scene::update(float deltaTime) {
             // onStart() puede deshabilitar el componente o solicitar destruir su objeto.
             if (component->enabled_ && component->owner_->isActiveInHierarchy())
                 component->onUpdate(deltaTime);
+        }
+        // Segunda fase: una evaluación por instancia, después de los scripts.
+        for (auto* component : frame) {
+            auto* animator = dynamic_cast<Animator*>(component);
+            if (animator && animator->isEnabled() && animator->object().isActiveInHierarchy())
+                animator->advance(deltaTime);
         }
     } catch (...) {
         updating_ = false;

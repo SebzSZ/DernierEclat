@@ -101,12 +101,12 @@ void Window::printSystemInfo() {
 
     version = version.substr(0, version.find(' '));
 
-    Console::begin("INFORMACIÓN DEL SISTEMA");
+    Console::begin("INFORMACIÓN DEL SISTEMA", "i");
     Console::field("Aplicación", title_);
     Console::field("Resolución de render", std::to_string(framebufferWidth_) + " x " +
-                   std::to_string(framebufferHeight_) + " píxeles");
+                   std::to_string(framebufferHeight_) + " pixeles");
     Console::field("API gráfica", "OpenGL " + version);
-    Console::field("Procesador gráfico", gpu);
+    Console::field("Tarjeta gráfica", gpu);
     Console::end();
 }
 

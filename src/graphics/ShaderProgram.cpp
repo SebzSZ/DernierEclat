@@ -85,6 +85,7 @@ ShaderProgram::ShaderProgram(const std::filesystem::path& vertexFile, const std:
 }
 
 ShaderProgram::~ShaderProgram() {
+    if (bonesBuffer_) glDeleteBuffers(1,&bonesBuffer_);
     glDeleteProgram(program_);
 }
 
@@ -129,4 +130,25 @@ void ShaderProgram::setFloat(const std::string& name, float value) {
 void ShaderProgram::setInt(const std::string& name, int value) {
     const GLint location = uniformLocation(name);
     if (location >= 0) glUniform1i(location, value);
+}
+
+void ShaderProgram::setBones(const std::vector<glm::mat4>& matrices) {
+    if (matrices.size()>128) throw std::runtime_error("[Shader] Limite de 128 huesos.");
+    if (!bonesBuffer_) {
+        const auto block=glGetUniformBlockIndex(program_,"SkinPalette");
+        if (block==GL_INVALID_INDEX)
+            throw std::runtime_error("[Shader] El shader no admite SkinPalette.");
+        GLint limit=0;
+        glGetIntegerv(GL_MAX_UNIFORM_BLOCK_SIZE,&limit);
+        if (limit<128*64) throw std::runtime_error("[Shader] Bloque de huesos no soportado.");
+        glGenBuffers(1,&bonesBuffer_);
+        glBindBuffer(GL_UNIFORM_BUFFER,bonesBuffer_);
+        glBufferData(GL_UNIFORM_BUFFER,128*64,nullptr,GL_STREAM_DRAW);
+        glUniformBlockBinding(program_,block,0);
+    }
+    glBindBuffer(GL_UNIFORM_BUFFER,bonesBuffer_);
+    if (!matrices.empty())
+        glBufferSubData(GL_UNIFORM_BUFFER,0,static_cast<GLsizeiptr>(matrices.size()*sizeof(glm::mat4)),matrices.data());
+    glBindBufferBase(GL_UNIFORM_BUFFER,0,bonesBuffer_);
+    glBindBuffer(GL_UNIFORM_BUFFER,0);
 }

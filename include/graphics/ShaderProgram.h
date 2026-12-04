@@ -4,6 +4,7 @@
 #include <glad/glad.h>
 #include <glm/glm.hpp>
 #include <string>
+#include <vector>
 #include <unordered_map>
 
 class ShaderProgram {
@@ -27,6 +28,7 @@ public:
 
     void setVector2(const std::string& name, const glm::vec2& value);
     void setFloat(const std::string& name, float value);
+    void setBones(const std::vector<glm::mat4>& matrices);
     void setInt(const std::string& name, int value);
 
 private:
@@ -34,6 +36,7 @@ private:
     // Estado y carga de shaders
     // ==============================
     GLuint program_ = 0;
+    GLuint bonesBuffer_ = 0;
     std::unordered_map<std::string, GLint> uniforms_;
     GLint uniformLocation(const std::string& name);
     static GLuint compile(GLenum stage, const std::filesystem::path& path);

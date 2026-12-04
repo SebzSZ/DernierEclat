@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.22)
 project(DernierEclat LANGUAGES C CXX)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -35,6 +35,33 @@ set(GLM_BUILD_LIBRARY OFF CACHE BOOL "" FORCE)
 
 FetchContent_MakeAvailable(glm)
 
+# Assimp fijado a una versión reproducible; no se enlazan DLL antiguas de CGA.
+set(ASSIMP_WARNINGS_AS_ERRORS OFF CACHE BOOL "" FORCE)
+set(ASSIMP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(ASSIMP_BUILD_ASSIMP_TOOLS OFF CACHE BOOL "" FORCE)
+set(ASSIMP_INSTALL OFF CACHE BOOL "" FORCE)
+set(ASSIMP_BUILD_ALL_IMPORTERS_BY_DEFAULT OFF CACHE BOOL "" FORCE)
+set(ASSIMP_BUILD_OBJ_IMPORTER ON CACHE BOOL "" FORCE)
+set(ASSIMP_BUILD_FBX_IMPORTER ON CACHE BOOL "" FORCE)
+set(ASSIMP_NO_EXPORT ON CACHE BOOL "" FORCE)
+set(ASSIMP_BUILD_ZLIB ON CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(assimp
+    GIT_REPOSITORY https://github.com/assimp/assimp.git
+    GIT_TAG v5.2.0
+    GIT_SHALLOW TRUE
+)
+FetchContent_MakeAvailable(assimp)
+
+# Compatibilidad de Assimp 5.2.0 con MinGW:
+# Compression.h utiliza size_t sin incluir <cstddef>.
+if(MINGW)
+    target_compile_options(assimp PRIVATE
+        "$<$<COMPILE_LANGUAGE:CXX>:-include>"
+        "$<$<COMPILE_LANGUAGE:CXX>:cstddef>"
+    )
+endif()
+
 # ==============================
 # Configuración de la aplicación
 # ==============================
@@ -48,6 +75,10 @@ file(GLOB CUSTOM_SCENE_SOURCES CONFIGURE_DEPENDS
 )
 
 add_executable(DernierEclat
+    src/components/Animator.cpp
+    src/components/MeshRenderer.cpp
+    src/graphics/Model.cpp
+    src/graphics/ModelLoader.cpp
     src/main.cpp
     src/components/Camera.cpp
     src/components/DirectionalLight.cpp
@@ -81,9 +112,9 @@ add_executable(DernierEclat
 # Enlaces y opciones de compilación
 # ==============================
 target_include_directories(DernierEclat PRIVATE include include/stb)
-target_link_libraries(DernierEclat PRIVATE glfw glm::glm)
+target_link_libraries(DernierEclat PRIVATE glfw glm::glm assimp)
 target_compile_features(DernierEclat PRIVATE cxx_std_17)
-target_compile_definitions(DernierEclat PRIVATE GLFW_INCLUDE_NONE)
+target_compile_definitions(DernierEclat PRIVATE GLFW_INCLUDE_NONE GLM_ENABLE_EXPERIMENTAL)
 target_compile_options(DernierEclat PRIVATE
     "$<$<CXX_COMPILER_ID:MSVC>:/utf-8;/W4>"
     "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall;-Wextra;-Wpedantic>"

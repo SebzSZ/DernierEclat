@@ -1,5 +1,6 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <stdexcept>
+#include <glm/gtx/matrix_decompose.hpp>
 
 #include "scene/Transform.h"
 
@@ -7,6 +8,7 @@
 // Transformaciones locales
 // ==============================
 void Transform::setPosition(const glm::vec3& value) {
+    exactMatrix_ = false;
     position_ = value;
 }
 
@@ -14,6 +16,7 @@ void Transform::setRotation(const glm::quat& value) {
     if (glm::dot(value, value) < 1e-12f)
         throw std::invalid_argument("[Transform] El cuaternión no puede ser nulo.");
 
+    exactMatrix_ = false;
     rotation_ = glm::normalize(value);
 }
 
@@ -22,10 +25,12 @@ void Transform::setRotation(const glm::vec3& degrees) {
 }
 
 void Transform::setScale(const glm::vec3& value) {
+    exactMatrix_ = false;
     scale_ = value;
 }
 
 void Transform::setScale(float uniform) {
+    exactMatrix_ = false;
     scale_ = glm::vec3(uniform);
 }
 
@@ -49,7 +54,15 @@ void Transform::rotate(float degrees, const glm::vec3& axis) {
 // ==============================
 // Matrices de transformación
 // ==============================
+void Transform::setLocalMatrix(const glm::mat4& matrix) {
+    importedMatrix_ = matrix;
+    exactMatrix_ = true;
+    glm::vec3 skew; glm::vec4 perspective;
+    glm::decompose(matrix, scale_, rotation_, position_, skew, perspective);
+}
+
 glm::mat4 Transform::localMatrix() const {
+    if (exactMatrix_) return importedMatrix_;
     const auto translation = glm::translate(glm::mat4(1.0f), position_);
     const auto rotation = glm::mat4_cast(rotation_);
     const auto scale = glm::scale(glm::mat4(1.0f), scale_);

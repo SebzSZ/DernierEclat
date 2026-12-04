@@ -1,5 +1,16 @@
 #version 330 core
 
+in vec2 vUV;
+uniform sampler2D uAlbedo;
+uniform bool uHasTexture;
+uniform vec2 uTiling;
+uniform bool uAlphaMask;
+uniform float uAlphaCutoff;
+void alphaTest() {
+    if (uAlphaMask && uHasTexture && texture(uAlbedo,vUV*uTiling).a<uAlphaCutoff)
+        discard;
+}
+
 uniform vec3 uColor;
 out vec4 fragmentColor;
 
@@ -13,5 +24,8 @@ vec3 toLinear(vec3 color) {
 // Unlit omite iluminación y compresión tonal, pero conserva la salida lineal
 // que el framebuffer convierte a sRGB. La salida siempre es opaca.
 void main() {
-    fragmentColor = vec4(toLinear(uColor), 1.0);
+    alphaTest();
+    vec3 color=toLinear(uColor);
+    if(uHasTexture) color*=texture(uAlbedo,vUV*uTiling).rgb;
+    fragmentColor = vec4(color,1.0);
 }

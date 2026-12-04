@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "graphics/Mesh.h"
+#include "graphics/Model.h"
 #include "scene/Component.h"
 
 class MeshRenderer final : public Component {
@@ -22,9 +23,14 @@ public:
     // Excluye de las pasadas de sombras, pero permite recibirlas con un material iluminado.
     void setCastsShadow(bool value) { castsShadow_ = value; }
     bool castsShadow() const { return castsShadow_; }
+    void bindSkin(ShaderProgram& shader) const;
 
 private:
+    friend class Model;
     // Varios objetos pueden compartir una misma geometría en GPU.
     std::shared_ptr<Mesh> mesh_;
     bool castsShadow_ = true;
+    std::shared_ptr<const Model> model_;
+    std::shared_ptr<ModelPose> pose_;
+    std::size_t node_ = 0, meshIndex_ = 0;
 };

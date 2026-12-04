@@ -1,17 +1,32 @@
-#include "core/Console.h"
+#include <iostream>
 #include "graphics/TextureLoader.h"
 
-// Reutiliza recursos vivos; una entrada caducada se carga de nuevo.
-std::shared_ptr<Texture2D> TextureLoader::load(const std::filesystem::path& path, TextureColorSpace colorSpace) {
-    // La clave incluye ruta normalizada y espacio de color: una misma imagen
-    // puede requerir recursos distintos para interpretación sRGB y lineal.
-    const auto resolved = std::filesystem::weakly_canonical(std::filesystem::absolute(path));
-    const std::string prefix = (colorSpace == TextureColorSpace::sRGB) ? "srgb:" : "linear:";
-    const auto key = prefix + resolved.generic_u8string();
-    auto& cached = cache_[key];
-    if (auto texture = cached.lock()) return texture;
-    auto texture = std::make_shared<Texture2D>(resolved, colorSpace);
-    cached = texture;
-    Console::event("Texturas", "Imagen cargada: " + resolved.filename().u8string(), "+");
-    return texture;
+std::shared_ptr<Texture2D> TextureLoader::load(const std::filesystem::path& path,TextureColorSpace space) {
+    const auto resolved=std::filesystem::absolute(path).lexically_normal();
+    const auto key=std::to_string(static_cast<int>(space))+":"+resolved.generic_u8string();
+    if (auto result=cache_[key].lock()) return result;
+    std::shared_ptr<Texture2D> result;
+    try { result=std::make_shared<Texture2D>(resolved,space); }
+    catch (const std::exception& e) {
+        std::cerr<<"[Texture] "<<e.what()<<" -> missing.png\n";
+        result=missing(space);
+    }
+    cache_[key]=result;
+    return result;
+}
+
+std::shared_ptr<Texture2D> TextureLoader::missing(TextureColorSpace space) {
+    const auto key="fallback:"+std::to_string(static_cast<int>(space));
+    if (auto result=cache_[key].lock()) return result;
+    std::shared_ptr<Texture2D> result;
+    try { result=std::make_shared<Texture2D>(missingPath_,space); }
+    catch (const std::exception&) {
+        // Si falta incluso missing.png, conserva una sustitución visible.
+        const unsigned char pixels[]={255,0,255,255, 0,0,0,255, 0,0,0,255, 255,0,255,255};
+        result=std::make_shared<Texture2D>(2,2,pixels,space);
+        std::cerr<<"[Texture] Falta missing.png; se usa un patron generado.\n";
+    }
+    result->missing_=true;
+    cache_[key]=result;
+    return result;
 }

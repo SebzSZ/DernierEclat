@@ -10,10 +10,22 @@ in vec4 vDirectionalPosition;
 in vec4 vSpotPosition[MAX_SPOT_LIGHTS];
 out vec4 fragmentColor;
 
+in vec4 vTangent;
+uniform sampler2D uNormalMap;
+uniform sampler2D uHeightMap;
+uniform sampler2D uOcclusionMap;
+uniform sampler2D uSpecularMap;
+uniform bool uHasNormal, uHasHeight, uHasOcclusion, uHasSpecular;
+uniform bool uFlipNormalY;
+uniform float uNormalStrength, uHeightScale, uOcclusionStrength;
+uniform vec3 uSpecularColor;
+vec3 materialSpecular;
 uniform vec3 uColor;
 uniform vec2 uTiling;
 uniform sampler2D uAlbedo;
 uniform bool uHasTexture;
+uniform bool uAlphaMask;
+uniform float uAlphaCutoff;
 uniform vec3 uViewPosition;
 uniform float uSpecular;
 uniform float uShininess;
@@ -134,142 +146,116 @@ float pointDepth(int index, vec3 direction) {
 // ==============================
 // Ambas funciones devuelven oclusión: 0 sin sombra, 1 completamente sombreado.
 // Esta comparación usa profundidad proyectada, ortográfica o perspectiva.
+// Gradientes calculados ANTES de discard y de ramas dependientes del fragmento.
+vec2 directionalGradient;
+vec2 spotGradient[MAX_SPOT_LIGHTS];
+vec3 geometricNormal;
+
+// dz/du y dz/dv sobre el plano del triángulo receptor en el mapa de sombras.
+vec2 receiverGradient(vec4 lightPosition) {
+    float w=lightPosition.w;
+    vec3 p=lightPosition.xyz/(abs(w)>1e-6?w:1e-6)*0.5+0.5;
+    vec3 dx=dFdx(p),dy=dFdy(p);
+    float det=dx.x*dy.y-dx.y*dy.x;
+    if(abs(det)<1e-12) return vec2(0);
+    return vec2(dy.y*dx.z-dx.y*dy.z,dx.x*dy.z-dy.x*dx.z)/det;
+}
+
+bool outsideMap(vec2 uv) {
+    return any(lessThan(uv,vec2(0))) || any(greaterThanEqual(uv,vec2(1)));
+}
+float receiverDepth(vec3 p,vec2 sampledUV,vec2 gradient,float bias) {
+    return p.z+dot(gradient,sampledUV-p.xy)-bias;
+}
+
 float projectedShadow(
-    sampler2D map,
-    vec4 lightPosition,
-    vec3 normal,
-    vec3 towardLight,
-    float minimumBias,
-    float slopeBias) {
-
-    if (lightPosition.w <= 0.0) return 0.0;
-
-    // Divide por w y convierte de coordenadas normalizadas [-1, 1] a [0, 1].
-    // Fuera del volumen cubierto por el mapa se considera que no hay sombra.
-    vec3 projected = lightPosition.xyz / lightPosition.w * 0.5 + 0.5;
-    if (any(lessThan(projected, vec3(0.0))) ||
-        any(greaterThan(projected, vec3(1.0)))) {
-        return 0.0;
+    sampler2D map,vec4 lightPosition,vec3 normal,vec3 towardLight,
+    float minimumBias,float slopeBias) {
+    if(lightPosition.w<=0) return 0;
+    vec3 p=lightPosition.xyz/lightPosition.w*0.5+0.5;
+    if(outsideMap(p.xy) || p.z<0 || p.z>1) return 0;
+    vec2 size=vec2(textureSize(map,0));
+    float bias=max(minimumBias,slopeBias*(1.0-abs(dot(normal,towardLight))));
+    int radius=uFiltered?1:0;
+    float sum=0;
+    for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++) {
+        if(abs(x)>radius || abs(y)>radius) continue;
+        vec2 uv=p.xy+vec2(x,y)/size;
+        if(outsideMap(uv)) continue;
+        // GL_NEAREST almacena la profundidad en el CENTRO del texel.
+        vec2 center=(floor(uv*size)+0.5)/size;
+        sum+=receiverDepth(p,center,directionalGradient,bias)>texture(map,center).r?1.0:0.0;
     }
-
-    vec2 size = max(vec2(textureSize(map, 0)), vec2(1.0));
-
-    // Ajusta el bias respecto a una resolución de referencia de 1024.
-    // El factor 1.75 compensa el filtrado; es un ajuste del algoritmo.
-    float resolutionScale = 1024.0 / min(size.x, size.y);
-    float filterScale = uFiltered ? 1.75 : 1.0;
-    float bias = max(
-        minimumBias,
-        slopeBias * (1.0 - max(dot(normal, towardLight), 0.0)))
-        * resolutionScale * filterScale;
-
-    // Resta bias al receptor para reducir el autosombreado.
-    float depth = projected.z - bias;
-    if (!uFiltered) {
-        return depth > texture(map, projected.xy).r ? 1.0 : 0.0;
+    return sum/(uFiltered?9.0:1.0);
+}
+float spotShadowForIndex(int index,vec4 lightPosition,vec3 normal,vec3 towardLight) {
+    if(lightPosition.w<=0) return 0;
+    vec3 p=lightPosition.xyz/lightPosition.w*0.5+0.5;
+    if(outsideMap(p.xy) || p.z<0 || p.z>1) return 0;
+    vec2 size=vec2(textureSize(uSpotMaps[0],0)); // Resolución global común.
+    SpotLightData light=uSpots[index];
+    float bias=max(light.minimumBias,light.slopeBias*(1.0-abs(dot(normal,towardLight))));
+    int radius=uFiltered?1:0;
+    float sum=0;
+    for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++) {
+        if(abs(x)>radius || abs(y)>radius) continue;
+        vec2 uv=p.xy+vec2(x,y)/size;
+        if(outsideMap(uv)) continue;
+        vec2 center=(floor(uv*size)+0.5)/size;
+        sum+=receiverDepth(p,center,spotGradient[index],bias)>spotDepth(index,center)?1.0:0.0;
     }
-
-    // PCF promedia nueve comparaciones de visibilidad, no nueve profundidades.
-    vec2 texel = 1.0 / size;
-    float shadow = 0.0;
-    for (int x = -1; x <= 1; ++x) {
-        for (int y = -1; y <= 1; ++y) {
-            shadow += depth > texture(
-                map, projected.xy + vec2(x, y) * texel).r ? 1.0 : 0.0;
-        }
-    }
-    return shadow / 9.0;
+    return sum/(uFiltered?9.0:1.0);
 }
 
-float spotShadowForIndex(
-    int index,
-    vec4 lightPosition,
-    vec3 normal,
-    vec3 towardLight) {
-
-    if (lightPosition.w <= 0.0) return 0.0;
-
-    vec3 projected = lightPosition.xyz / lightPosition.w * 0.5 + 0.5;
-    if (any(lessThan(projected, vec3(0.0))) ||
-        any(greaterThan(projected, vec3(1.0)))) {
-        return 0.0;
+// Dirección hacia el centro del texel elegido por GL_NEAREST en un cubemap.
+// Convención de caras de OpenGL, tabla 3.18 de la especificación 3.3.
+vec3 cubeTexelCenter(vec3 d,float size) {
+    vec3 a=abs(d);
+    vec2 st; int face;
+    if(a.x>=a.y && a.x>=a.z) {
+        face=d.x>=0?0:1; st=vec2(d.x>=0?-d.z:d.z,-d.y)/a.x;
+    } else if(a.y>=a.z) {
+        face=d.y>=0?2:3; st=vec2(d.x,d.y>=0?d.z:-d.z)/a.y;
+    } else {
+        face=d.z>=0?4:5; st=vec2(d.z>=0?d.x:-d.x,-d.y)/a.z;
     }
-
-    vec2 size = max(vec2(textureSize(uSpotMaps[0], 0)), vec2(1.0));
-    float resolutionScale = 1024.0 / min(size.x, size.y);
-    float filterScale = uFiltered ? 1.75 : 1.0;
-
-    SpotLightData light = uSpots[index];
-    float bias = max(
-        light.minimumBias,
-        light.slopeBias * (1.0 - max(dot(normal, towardLight), 0.0)))
-        * resolutionScale * filterScale;
-
-    float depth = projected.z - bias;
-    if (!uFiltered) {
-        return depth > spotDepth(index, projected.xy) ? 1.0 : 0.0;
-    }
-
-    vec2 texel = 1.0 / size;
-    float shadow = 0.0;
-    for (int x = -1; x <= 1; ++x) {
-        for (int y = -1; y <= 1; ++y) {
-            vec2 uv = projected.xy + vec2(x, y) * texel;
-            shadow += depth > spotDepth(index, uv) ? 1.0 : 0.0;
-        }
-    }
-    return shadow / 9.0;
+    vec2 texel=clamp(floor((st*0.5+0.5)*size),vec2(0),vec2(size-1));
+    st=2.0*(texel+0.5)/size-1.0;
+    vec3 q;
+    if(face==0) q=vec3(1,-st.y,-st.x);
+    else if(face==1) q=vec3(-1,-st.y,st.x);
+    else if(face==2) q=vec3(st.x,1,st.y);
+    else if(face==3) q=vec3(st.x,-1,-st.y);
+    else if(face==4) q=vec3(st.x,-st.y,1);
+    else q=vec3(-st.x,-st.y,-1);
+    return normalize(q);
 }
-
-// La sombra puntual compara distancias radiales y bias en unidades del mundo.
 float pointShadowForIndex(
-    int index,
-    vec3 fromLight,
-    vec3 normal,
-    vec3 towardLight,
-    float distanceToLight) {
-
-    PointLightData light = uPoints[index];
-    float size = max(float(textureSize(uPointMaps[0], 0).x), 1.0);
-
-    // Mantiene la misma referencia de resolución y compensación de filtro que el mapa 2D.
-    float resolutionScale = 1024.0 / size;
-    float filterScale = uFiltered ? 1.75 : 1.0;
-    float bias = max(
-        light.minimumBias,
-        light.slopeBias * (1.0 - max(dot(normal, towardLight), 0.0)))
-        * resolutionScale * filterScale;
-
-    float depth = distanceToLight - bias;
-
-    // Multiplicar la muestra por el alcance recupera la distancia en unidades del mundo.
-    if (!uFiltered) {
-        return depth > pointDepth(index, fromLight) * light.range ? 1.0 : 0.0;
-    }
-
-    // Muestrea un plano tangente alrededor de la dirección; el sampler elige la cara.
-    // El eje alternativo evita un producto cruzado degenerado cerca de los polos.
-    vec3 direction = fromLight / distanceToLight;
-    vec3 axis = abs(direction.y) < 0.99
-        ? vec3(0, 1, 0)
-        : vec3(1, 0, 0);
-    vec3 tangent = normalize(cross(direction, axis));
-    vec3 bitangent = cross(direction, tangent);
-
-    // Aproxima un paso angular por texel; no es un desplazamiento UV exacto.
-    float angularStep = 2.0 / size;
-    float shadow = 0.0;
-
-    for (int x = -1; x <= 1; ++x) {
-        for (int y = -1; y <= 1; ++y) {
-            vec3 sampleDirection =
-                direction + angularStep *
-                (float(x) * tangent + float(y) * bitangent);
-            float closest = pointDepth(index, sampleDirection) * light.range;
-            shadow += depth > closest ? 1.0 : 0.0;
+    int index,vec3 fromLight,vec3 normal,vec3 towardLight,float distanceToLight) {
+    PointLightData light=uPoints[index];
+    float size=float(textureSize(uPointMaps[0],0).x);
+    vec3 direction=fromLight/distanceToLight;
+    vec3 axis=abs(direction.y)<0.99?vec3(0,1,0):vec3(1,0,0);
+    vec3 tangent=normalize(cross(direction,axis));
+    vec3 bitangent=cross(direction,tangent);
+    float planeDistance=dot(normal,fromLight);
+    float bias=max(light.minimumBias,light.slopeBias*(1.0-abs(dot(normal,towardLight))));
+    int radius=uFiltered?1:0;
+    float sum=0;
+    for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++) {
+        if(abs(x)>radius || abs(y)>radius) continue;
+        vec3 q=cubeTexelCenter(direction+2.0/size*(float(x)*tangent+float(y)*bitangent),size);
+        float denom=dot(normal,q);
+        // Intersección rayo/plano: profundidad del mismo receptor en ese texel.
+        float expected=distanceToLight;
+        if(abs(denom)>1e-5) {
+            float planeDepth=planeDistance/denom;
+            if(planeDepth>0) expected=planeDepth;
         }
+        float closest=pointDepth(index,q)*light.range;
+        sum+=expected-bias>closest?1.0:0.0;
     }
-    return shadow / 9.0;
+    return sum/(uFiltered?9.0:1.0);
 }
 
 // ==============================
@@ -304,21 +290,64 @@ vec3 directLight(
         : 0.0;
 
     return (1.0 - shadow) * toLinear(color) * strength
-        * (albedo * diffuse + vec3(specular));
+        * (albedo * diffuse + materialSpecular * specular);
 }
 
-void main() {
-    vec3 albedo = toLinear(uColor);
-
-    // Las texturas sRGB se decodifican al muestrearlas; el albedo debe ser lineal.
-    if (uHasTexture) {
-        albedo *= texture(uAlbedo, vUV * uTiling).rgb;
+// Parallax occlusion mapping. Blanco=alto, negro=profundo; repetición de UV.
+// No modifica geometría, silueta ni mapas de sombras.
+vec2 parallaxUV(vec2 uv, vec3 viewTS) {
+    if (!uHasHeight || uHeightScale<=0 || viewTS.z<=0.05) return uv;
+    float layers = mix(64.0, 24.0, clamp(abs(viewTS.z), 0.0, 1.0));
+    float stepDepth=1.0/layers;
+    vec2 delta=viewTS.xy/max(viewTS.z,0.1)*uHeightScale/layers;
+    vec2 dx=dFdx(uv),dy=dFdy(uv);
+    vec2 current=uv;
+    float depth=0.0;
+    float mapDepth=1.0-textureGrad(uHeightMap,current,dx,dy).r;
+    for (int i = 0; i < 64; ++i) {
+        if(depth>=mapDepth) break;
+        current-=delta; depth+=stepDepth;
+        mapDepth=1.0-textureGrad(uHeightMap,current,dx,dy).r;
     }
-
-    vec3 normal = normalize(vNormal);
-    vec3 viewDelta = uViewPosition - vPosition;
-    vec3 towardView = viewDelta / max(length(viewDelta), 0.00001);
-    vec3 result = albedo * uAmbient;
+    vec2 previous=current+delta;
+    float after=mapDepth-depth;
+    float before=1.0-textureGrad(uHeightMap,previous,dx,dy).r-depth+stepDepth;
+    float denom=after-before;
+    float weight=abs(denom)>0.000001 ? clamp(after/denom,0.0,1.0) : 0.0;
+    return mix(current,previous,weight);
+}
+void main() {
+    // Derivadas de geometría, no normales suavizadas ni normal map.
+    vec3 face=cross(dFdx(vPosition),dFdy(vPosition));
+    geometricNormal=dot(face,face)>1e-20?normalize(face):normalize(vNormal);
+    directionalGradient=receiverGradient(vDirectionalPosition);
+    for(int i=0;i<MAX_SPOT_LIGHTS;i++) spotGradient[i]=receiverGradient(vSpotPosition[i]);
+    vec3 normal=normalize(vNormal);
+    // El renderer dibuja ambas caras; orientar también su normal de iluminación.
+    if(!gl_FrontFacing) normal=-normal;
+    vec3 tangent=vTangent.xyz-normal*dot(normal,vTangent.xyz);
+    if (dot(tangent,tangent)<0.000001)
+        tangent=cross(abs(normal.y)<0.99?vec3(0,1,0):vec3(1,0,0),normal);
+    tangent=normalize(tangent);
+    mat3 tbn=mat3(tangent,cross(normal,tangent)*(vTangent.w<0?-1.0:1.0),normal);
+    vec3 viewDelta=uViewPosition-vPosition;
+    vec3 towardView=viewDelta/max(length(viewDelta),0.00001);
+    vec2 uv=parallaxUV(vUV*uTiling,transpose(tbn)*towardView);
+    vec3 albedo=toLinear(uColor);
+    vec4 albedoSample=uHasTexture?texture(uAlbedo,uv):vec4(1);
+    // El recorte usa UV base: coincide con las sombras, sin depender del parallax de cámara.
+    if(uAlphaMask && uHasTexture && texture(uAlbedo,vUV*uTiling).a<uAlphaCutoff) discard;
+    albedo*=albedoSample.rgb;
+    if(uHasNormal) {
+        vec3 mapped=texture(uNormalMap,uv).xyz*2.0-1.0;
+        mapped.xy*=uNormalStrength;
+        if(uFlipNormalY) mapped.y=-mapped.y;
+        if(dot(mapped,mapped)>0.000001) normal=normalize(tbn*normalize(mapped));
+    }
+    materialSpecular=toLinear(uSpecularColor);
+    if(uHasSpecular) materialSpecular*=texture(uSpecularMap,uv).rgb;
+    float ao=uHasOcclusion ? mix(1.0,texture(uOcclusionMap,uv).r,uOcclusionStrength):1.0;
+    vec3 result=albedo*uAmbient*ao;
 
     if (uDirectionalEnabled) {
         // Invierte la dirección de los rayos para apuntar desde la superficie hacia la luz.
@@ -327,7 +356,7 @@ void main() {
             ? projectedShadow(
                 uDirectionalMap,
                 vDirectionalPosition,
-                normal,
+                geometricNormal,
                 towardLight,
                 uDirectionalMinimumBias,
                 uDirectionalSlopeBias)
@@ -352,7 +381,7 @@ void main() {
             vec3 towardLight = -fromLight / distanceToLight;
             float shadow = light.shadows
                 ? pointShadowForIndex(
-                    i, fromLight, normal, towardLight, distanceToLight)
+                    i, fromLight, geometricNormal, towardLight, distanceToLight)
                 : 0.0;
 
             result += directLight(
@@ -383,7 +412,7 @@ void main() {
             if (cone > 0.0) {
                 float shadow = light.shadows
                     ? spotShadowForIndex(
-                        i, vSpotPosition[i], normal, towardLight)
+                        i, vSpotPosition[i], geometricNormal, towardLight)
                     : 0.0;
 
                 result += directLight(
@@ -400,7 +429,7 @@ void main() {
     }
 
     // Compresión tonal de Reinhard por canal antes de la conversión de salida a sRGB.
-    // El material permanece opaco: no se utiliza el alfa de la textura.
+    // Opaque y Mask escriben profundidad; Mask ya descartó los texeles transparentes.
     result = result / (result + vec3(1.0));
     fragmentColor = vec4(result, 1.0);
 }

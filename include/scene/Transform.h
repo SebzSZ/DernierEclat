@@ -41,6 +41,7 @@ public:
     // ==============================
     // Matrices de transformación
     // ==============================
+    void setLocalMatrix(const glm::mat4& matrix);
     glm::mat4 localMatrix() const;
     glm::mat4 worldMatrix() const;
     glm::vec3 worldPosition() const;
@@ -54,4 +55,6 @@ private:
     glm::quat rotation_{1.0f, 0.0f, 0.0f, 0.0f};
     glm::vec3 scale_{1.0f};
     const Transform* parent_ = nullptr;
+    bool exactMatrix_ = false;
+    glm::mat4 importedMatrix_{1};
 };

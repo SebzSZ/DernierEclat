@@ -81,7 +81,6 @@ void ShadowCubeMap::resize(int resolution) {
     depthBuffer_ = depthBuffer;
     texture_ = texture;
     resolution_ = resolution;
-    Console::event("Sombras puntuales", "Cubemap GPU: 6 caras de " + std::to_string(resolution_) + " px por lado");
 }
 
 // ==============================

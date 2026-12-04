@@ -53,7 +53,6 @@ void ShadowMap::resize(int resolution, const std::string& label) {
     framebuffer_ = framebuffer;
     texture_ = texture;
     resolution_ = resolution;
-    Console::event(label, "Mapa GPU preparado: " + std::to_string(resolution_) + " x " + std::to_string(resolution_) + " px");
 }
 
 // ==============================

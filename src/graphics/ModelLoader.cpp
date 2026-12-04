@@ -1,0 +1,222 @@
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <functional>
+#include <iostream>
+#include <unordered_map>
+#include <unordered_set>
+
+#include <assimp/Importer.hpp>
+#include <assimp/postprocess.h>
+#include <assimp/scene.h>
+#include <assimp/material.h>
+#include <glm/gtc/matrix_transform.hpp>
+
+#include "graphics/ModelLoader.h"
+
+namespace {
+    glm::mat4 matrix(const aiMatrix4x4& a) {
+        return glm::mat4(a.a1,a.b1,a.c1,a.d1, a.a2,a.b2,a.c2,a.d2,
+                        a.a3,a.b3,a.c3,a.d3, a.a4,a.b4,a.c4,a.d4);
+    }
+    glm::vec3 vector(const aiVector3D& v) { return {v.x,v.y,v.z}; }
+    glm::quat quaternion(const aiQuaternion& q) { return glm::normalize(glm::quat(q.w,q.x,q.y,q.z)); }
+    glm::vec3 color(const aiColor3D& c) { return {c.r,c.g,c.b}; }
+    void warn(const std::string& text) { std::cerr << "[Model] " << text << '\n'; }
+    template<class T> void sortKeys(std::vector<AnimationKey<T>>& keys) {
+        std::stable_sort(keys.begin(),keys.end(),[](const auto& a,const auto& b){ return a.time<b.time; });
+    }
+}
+
+std::shared_ptr<const Model> ModelLoader::load(const std::filesystem::path& path) {
+    const auto full = std::filesystem::weakly_canonical(std::filesystem::absolute(path));
+    const auto cacheKey = full.generic_u8string();
+    if (auto cached=cache_[cacheKey].lock()) return cached;
+    auto extension=full.extension().string();
+    std::transform(extension.begin(),extension.end(),extension.begin(), [](unsigned char c){ return static_cast<char>(std::tolower(c)); });
+    if (extension!=".obj" && extension!=".fbx")
+        throw std::runtime_error("[Model] Solo se admiten OBJ y FBX: "+cacheKey);
+    Assimp::Importer importer;
+    // No PreTransformVertices: destruiría la jerarquía. No FlipUVs: Texture2D
+    // invierte las filas de imagen, igual que las primitivas existentes.
+    const auto* source=importer.ReadFile(cacheKey,
+        aiProcess_Triangulate | aiProcess_GenSmoothNormals | aiProcess_ValidateDataStructure);
+    if (!source || !source->mRootNode || (source->mFlags & AI_SCENE_FLAGS_INCOMPLETE))
+        throw std::runtime_error("[Model] Archivo invalido: "+cacheKey+" / "+importer.GetErrorString());
+    auto model=std::make_shared<Model>();
+    std::unordered_map<std::string,std::vector<std::size_t>> names;
+    std::function<void(const aiNode*,int)> visit=[&](const aiNode* src,int parent) {
+        const auto index=model->nodes_.size();
+        ModelNode node;
+        node.name=src->mName.C_Str(); node.parent=parent; node.local=matrix(src->mTransformation);
+        aiVector3D scale,position; aiQuaternion rotation;
+        src->mTransformation.Decompose(scale,rotation,position);
+        node.position=vector(position); node.scale=vector(scale); node.rotation=quaternion(rotation);
+        const auto trs=glm::translate(glm::mat4(1),node.position) *
+            glm::mat4_cast(node.rotation) * glm::scale(glm::mat4(1),node.scale);
+        if (std::abs(glm::determinant(trs))>1e-12f) node.residual=glm::inverse(trs)*node.local;
+        for (unsigned i=0;i<src->mNumMeshes;++i) node.meshes.push_back(src->mMeshes[i]);
+        model->nodes_.push_back(std::move(node));
+        names[src->mName.C_Str()].push_back(index);
+        for (unsigned i=0;i<src->mNumChildren;++i) visit(src->mChildren[i],static_cast<int>(index));
+    };
+    visit(source->mRootNode,-1);
+    auto resolve=[&](const char* name) -> std::size_t {
+        auto found=names.find(name);
+        if (found==names.end() || found->second.size()!=1)
+            throw std::runtime_error(std::string("[Model] Nodo de hueso/canal ausente o ambiguo: ")+name);
+        return found->second.front();
+    };
+    // Reutilización de texturas incrustadas dentro de esta importación.
+    std::unordered_map<std::string,std::shared_ptr<Texture2D>> embedded;
+    auto texture=[&](const aiMaterial* mat,std::initializer_list<aiTextureType> types,
+                     TextureColorSpace space) -> std::shared_ptr<Texture2D> {
+        for (auto type: types) {
+            if (!mat->GetTextureCount(type)) continue;
+            aiString ref; unsigned uv=0;
+            if (mat->GetTexture(type,0,&ref,nullptr,&uv)!=AI_SUCCESS) continue;
+            if (uv!=0) {
+                warn("Mapa con UV distintas de UV0: efecto omitido.");
+                return {};
+            }
+            if (mat->GetTextureCount(type)>1) warn("Se utiliza la primera capa de cada tipo de mapa.");
+            if (const auto* image=source->GetEmbeddedTexture(ref.C_Str())) {
+                const auto key=std::string(ref.C_Str())+":"+std::to_string(static_cast<int>(space));
+                if (auto it=embedded.find(key);it!=embedded.end()) return it->second;
+                std::shared_ptr<Texture2D> result;
+                try {
+                    if (!image->mHeight) {
+                        result=std::make_shared<Texture2D>(
+                            reinterpret_cast<const unsigned char*>(image->pcData),
+                            static_cast<std::size_t>(image->mWidth),space);
+                    } else {
+                        std::vector<unsigned char> rgba(static_cast<std::size_t>(image->mWidth)*image->mHeight*4);
+                        for (std::size_t i=0;i<rgba.size()/4;++i) {
+                            rgba[i*4]=image->pcData[i].r; rgba[i*4+1]=image->pcData[i].g;
+                            rgba[i*4+2]=image->pcData[i].b; rgba[i*4+3]=image->pcData[i].a;
+                        }
+                        result=std::make_shared<Texture2D>(image->mWidth,image->mHeight,rgba.data(),space);
+                    }
+                } catch (const std::exception& e) {
+                    warn(std::string("Textura incrustada invalida: ")+e.what());
+                    result=textures_.missing(space);
+                }
+                embedded[key]=result;
+                return result;
+            }
+            std::string relative=ref.C_Str();
+            std::replace(relative.begin(),relative.end(),'\\','/');
+            auto file=std::filesystem::u8path(relative);
+            if (!file.is_absolute()) file=full.parent_path()/file;
+            return textures_.load(file,space);
+        }
+        return {};
+    };
+    for (unsigned i=0;i<source->mNumMaterials;++i) {
+        const auto* mat=source->mMaterials[i];
+        Model::ImportedMaterial result;
+        aiColor3D c(1,1,1);
+        if (mat->Get(AI_MATKEY_COLOR_DIFFUSE,c)==AI_SUCCESS) result.color=color(c);
+        if (mat->Get(AI_MATKEY_COLOR_SPECULAR,c)==AI_SUCCESS) {
+            result.specularColor=color(c); result.specular=1;
+        }
+        float value=0;
+        if (mat->Get(AI_MATKEY_SHININESS,value)==AI_SUCCESS && std::isfinite(value))
+            result.shininess=std::max(1.0f,value);
+        if (mat->Get(AI_MATKEY_SHININESS_STRENGTH,value)==AI_SUCCESS && std::isfinite(value))
+            result.specular=std::max(0.0f,value);
+        result.albedo=texture(mat,{aiTextureType_DIFFUSE,aiTextureType_BASE_COLOR},TextureColorSpace::sRGB);
+        result.normal=texture(mat,{aiTextureType_NORMALS},TextureColorSpace::Linear);
+        result.height=texture(mat,{aiTextureType_HEIGHT,aiTextureType_DISPLACEMENT},TextureColorSpace::Linear);
+        result.occlusion=texture(mat,{aiTextureType_AMBIENT_OCCLUSION,aiTextureType_LIGHTMAP},TextureColorSpace::Linear);
+        result.specularMap=texture(mat,{aiTextureType_SPECULAR},TextureColorSpace::Linear);
+        if (result.specularMap && result.specular==0) result.specular=1;
+        if (mat->GetTextureCount(aiTextureType_OPACITY) ||
+            (mat->Get(AI_MATKEY_OPACITY,value)==AI_SUCCESS && value<1))
+            warn("Material transparente importado como opaco; transparencia fuera de este alcance.");
+        model->materials_.push_back(std::move(result));
+    }
+    if (model->materials_.empty()) model->materials_.emplace_back();
+    for (unsigned i=0;i<source->mNumMeshes;++i) {
+        const auto* mesh=source->mMeshes[i];
+        if (!mesh->mNumVertices || !mesh->mNumFaces)
+            throw std::runtime_error("[Model] Malla sin triangulos.");
+        if (mesh->mNumBones>MaxSkinBones)
+            throw std::runtime_error("[Model] Malla incompatible: excede 128 huesos.");
+        ModelMesh part;
+        part.material=mesh->mMaterialIndex<model->materials_.size()?mesh->mMaterialIndex:0;
+        MeshData data;
+        data.vertices.resize(mesh->mNumVertices);
+        for (unsigned j=0;j<mesh->mNumVertices;++j) {
+            auto& v=data.vertices[j];
+            v.position=vector(mesh->mVertices[j]);
+            v.normal=mesh->HasNormals()?vector(mesh->mNormals[j]):glm::vec3(0,1,0);
+            v.uv=mesh->HasTextureCoords(0)?glm::vec2(mesh->mTextureCoords[0][j].x,mesh->mTextureCoords[0][j].y):glm::vec2(0);
+        }
+        for (unsigned j=0;j<mesh->mNumFaces;++j) {
+            const auto& face=mesh->mFaces[j];
+            if (face.mNumIndices!=3) throw std::runtime_error("[Model] Primitiva no triangular.");
+            for (unsigned k=0;k<3;++k) data.indices.push_back(face.mIndices[k]);
+        }
+        std::vector<std::vector<std::pair<int,float>>> influences(mesh->mNumVertices);
+        for (unsigned j=0;j<mesh->mNumBones;++j) {
+            const auto* bone=mesh->mBones[j];
+            part.bones.push_back({resolve(bone->mName.C_Str()),matrix(bone->mOffsetMatrix)});
+            for (unsigned k=0;k<bone->mNumWeights;++k) {
+                const auto& w=bone->mWeights[k];
+                if (w.mVertexId>=mesh->mNumVertices || !std::isfinite(w.mWeight) || w.mWeight<0)
+                    throw std::runtime_error("[Model] Peso de hueso invalido.");
+                if (w.mWeight>0) influences[w.mVertexId].emplace_back(static_cast<int>(j),w.mWeight);
+            }
+        }
+        for (std::size_t j=0;j<influences.size();++j) {
+            auto& list=influences[j];
+            std::stable_sort(list.begin(),list.end(),[](auto a,auto b){return a.second>b.second;});
+            const auto count=std::min<std::size_t>(4,list.size());
+            float sum=0;
+            for (std::size_t k=0;k<count;++k) sum+=list[k].second;
+            for (std::size_t k=0;k<count && sum>0;++k) {
+                data.vertices[j].boneIds[static_cast<int>(k)]=list[k].first;
+                data.vertices[j].boneWeights[static_cast<int>(k)]=list[k].second/sum;
+            }
+        }
+        part.mesh=std::make_shared<Mesh>(data);
+        model->meshes_.push_back(std::move(part));
+    }
+    if (model->meshes_.empty()) throw std::runtime_error("[Model] Archivo sin mallas.");
+    std::unordered_set<std::string> ids;
+    if (extension==".fbx") for (unsigned i=0;i<source->mNumAnimations;++i) {
+        const auto* src=source->mAnimations[i];
+        AnimationClip clip;
+        clip.name=src->mName.C_Str();
+        const auto base=clip.name.empty()?"clip_"+std::to_string(i):clip.name;
+        clip.id=base;
+        for (unsigned suffix=1;!ids.insert(clip.id).second;++suffix)
+            clip.id=base+"#"+std::to_string(suffix);
+        const double ticks=src->mTicksPerSecond>0?src->mTicksPerSecond:25.0;
+        if (!std::isfinite(ticks) || !std::isfinite(src->mDuration))
+            throw std::runtime_error("[Model] Tiempo de animacion invalido.");
+        clip.duration=std::max(0.0,src->mDuration/ticks);
+        for (unsigned j=0;j<src->mNumChannels;++j) {
+            const auto* channel=src->mChannels[j];
+            AnimationChannel dst; dst.node=resolve(channel->mNodeName.C_Str());
+            auto seconds=[&](double t) {
+                if (!std::isfinite(t)) throw std::runtime_error("[Model] Clave de tiempo invalida.");
+                const double value=t/ticks;
+                clip.duration=std::max(clip.duration,value);
+                return value;
+            };
+            for (unsigned k=0;k<channel->mNumPositionKeys;++k)
+                dst.positions.push_back({seconds(channel->mPositionKeys[k].mTime),vector(channel->mPositionKeys[k].mValue)});
+            for (unsigned k=0;k<channel->mNumRotationKeys;++k)
+                dst.rotations.push_back({seconds(channel->mRotationKeys[k].mTime),quaternion(channel->mRotationKeys[k].mValue)});
+            for (unsigned k=0;k<channel->mNumScalingKeys;++k)
+                dst.scales.push_back({seconds(channel->mScalingKeys[k].mTime),vector(channel->mScalingKeys[k].mValue)});
+            sortKeys(dst.positions); sortKeys(dst.rotations); sortKeys(dst.scales);
+            clip.channels.push_back(std::move(dst));
+        }
+        model->clips_.push_back(std::move(clip));
+    }
+    cache_[cacheKey]=model;
+    return model;
+}

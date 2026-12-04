@@ -91,7 +91,7 @@ namespace {
         bool wasRotating_ = false;
 
         void showControls() {
-            Console::begin("CONTROLES DE ILUMINACIÓN", "S");
+            Console::begin("CONTROLES DE ILUMINACIÓN", "s");
 
             Console::group("Luz direccional");
             Console::field("Z / X", "Disminuir / aumentar el giro horizontal");

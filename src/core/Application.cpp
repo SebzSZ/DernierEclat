@@ -33,6 +33,7 @@ int Application::launch(char* argv[], const std::string& initialScene) {
         Application app;
         // Application ya creó la ventana y activó su contexto. Ahora pueden
         // construirse los recursos gráficos del renderer y de la escena.
+        app.textures_.setMissingPath(assets / "textures/missing.png");
         app.renderer_.initialize(assets);
         SceneRegistry::build(initialScene, app, assets);
         app.run();

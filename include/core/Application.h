@@ -7,6 +7,7 @@
 #include "core/Window.h"
 #include "graphics/Renderer.h"
 #include "graphics/TextureLoader.h"
+#include "graphics/ModelLoader.h"
 #include "scene/BehaviorParameters.h"
 #include "scene/Scene.h"
 
@@ -28,6 +29,7 @@ public:
     // Acceso a la configuración global de sombras del renderizador.
     LightingSettings& lightingSettings() { return renderer_.lightingSettings(); }
     TextureLoader& textures() { return textures_; }
+    ModelLoader& models() { return models_; }
     Scene& scene() { return scene_; }
     Input& input() { return *input_; }
     void setActiveCamera(GameObject::ID camera);
@@ -41,6 +43,7 @@ private:
     Window window_;
     std::unique_ptr<Input> input_;
     TextureLoader textures_;
+    ModelLoader models_{textures_};
     Scene scene_;
     Renderer renderer_;
     GameObject::ID camera_ = 0;
