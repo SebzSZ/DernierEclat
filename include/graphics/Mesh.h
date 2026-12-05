@@ -20,6 +20,7 @@ struct Vertex {
 struct MeshData {
     std::vector<Vertex> vertices;
     std::vector<uint32_t> indices;
+    bool hasUV = true;
 };
 
 class Mesh {
@@ -28,7 +29,7 @@ public:
     // Creación y liberación de buffers
     // ==============================
     // Sube los datos a GPU; no conserva una referencia al MeshData recibido.
-    explicit Mesh(const MeshData& data);
+    explicit Mesh(MeshData data);
     Mesh(const Mesh&) = delete;
     Mesh& operator=(const Mesh&) = delete;
     ~Mesh();
@@ -38,6 +39,7 @@ public:
     // ==============================
     void draw() const;
     GLsizei indexCount() const { return indexCount_; }
+    bool hasUV() const { return hasUV_; }
 
 private:
     // ==============================
@@ -47,4 +49,5 @@ private:
     GLuint vbo_ = 0;
     GLuint ebo_ = 0;
     GLsizei indexCount_ = 0;
+    bool hasUV_ = true;
 };

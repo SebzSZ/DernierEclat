@@ -8,8 +8,7 @@
 // ==============================
 // Gestión de geometría en GPU
 // ==============================
-Mesh::Mesh(const MeshData& source) {
-    MeshData data = source;
+Mesh::Mesh(MeshData data) {
     if (data.vertices.empty() || data.indices.empty() || data.indices.size() % 3 != 0)
         throw std::invalid_argument("[Mesh] Se requieren vértices e índices de triángulos.");
     if (data.indices.size() > static_cast<std::size_t>(std::numeric_limits<GLsizei>::max()))
@@ -17,6 +16,8 @@ Mesh::Mesh(const MeshData& source) {
     for (auto index : data.indices)
         if (index >= data.vertices.size())
             throw std::invalid_argument("[Mesh] Índice fuera de los vértices disponibles.");
+
+    hasUV_ = data.hasUV;
 
     // Construye tangentes para primitivas y modelos con la misma convención UV.
     std::vector<glm::vec3> tan(data.vertices.size(),glm::vec3(0));

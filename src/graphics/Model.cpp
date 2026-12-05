@@ -32,7 +32,6 @@ GameObject& Model::instantiate(Scene& scene, const std::string& name, std::share
                 const auto& source = materials_.at(part.material);
                 auto& material = draw->addComponent<Material>(shader,source.color,ShadingModel::BlinnPhong);
                 material.setTexture(source.albedo);
-                // Política de importación: alfa en albedo -> recorte, no mezcla.
                 if (source.albedo && !source.albedo->isMissing() && source.albedo->hasTransparency())
                     material.setAlphaMode(AlphaMode::Mask);
                 material.setSpecular(source.specular,source.shininess);
@@ -41,6 +40,13 @@ GameObject& Model::instantiate(Scene& scene, const std::string& name, std::share
                 material.setHeightMap(source.height);
                 material.setOcclusionMap(source.occlusion);
                 material.setSpecularMap(source.specularMap);
+                material.setOpacity(source.opacity);
+                material.setOpacityMap(source.opacityMap);
+                if (source.opacity < 1.0f || (source.opacityMap && !source.opacityMap->isMissing())) {
+                    material.setAlphaMode(AlphaMode::Blend);
+                } else if (source.albedo && !source.albedo->isMissing() && source.albedo->hasTransparency()) {
+                    material.setAlphaMode(AlphaMode::Mask);
+                }
             }
         }
         if (!clips_.empty()) {

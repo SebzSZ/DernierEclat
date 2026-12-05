@@ -50,8 +50,21 @@ void Window::initialize() {
     glfwSetFramebufferSizeCallback(window_, framebufferSizeCallback);
 
     // GLAD obtiene las funciones del controlador después de activar el contexto.
-    if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
+    if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
         throw std::runtime_error("[Window] No se pudo cargar GLAD.");
+    }
+
+    GLint colorEncoding = GL_LINEAR;
+    glGetFramebufferAttachmentParameteriv(
+        GL_FRAMEBUFFER,
+        GL_BACK_LEFT,
+        GL_FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING,
+        &colorEncoding);
+
+    if (colorEncoding != GL_SRGB) {
+        throw std::runtime_error(
+            "[Window] El framebuffer creado no admite sRGB.");
+    }
 
     // El framebuffer se mide en píxeles y puede diferir del tamaño lógico de la ventana
     // por el escalado de pantalla; sus dimensiones gobiernan viewport y proyección.

@@ -69,7 +69,6 @@ void Animator::restart() {
 }
 
 void Animator::seek(double seconds) {
-    if (!std::isfinite(seconds)) throw std::invalid_argument("[Animator] Tiempo no finito.");
     const auto* c = currentClip();
     if (!c) return;
     time_ = std::clamp(seconds, 0.0, c->duration);
@@ -79,25 +78,31 @@ void Animator::seek(double seconds) {
 }
 
 void Animator::setSpeed(float speed) {
-    if (!std::isfinite(speed) || speed < 0)
-        throw std::invalid_argument("[Animator] Velocidad finita y no negativa requerida.");
     speed_ = speed;
 }
-
 void Animator::advance(float dt) {
-    const auto* c = currentClip();
-    if (state_ == PlaybackState::Playing && c) {
+    const auto* clip = currentClip();
+
+    if (state_ == PlaybackState::Playing && clip) {
         time_ += static_cast<double>(dt) * speed_;
-        if (c->duration <= 0) {
-            time_ = 0; state_ = PlaybackState::Finished;
+
+        if (clip->duration <= 0) {
+            time_ = 0;
+            state_ = PlaybackState::Finished;
         } else if (mode_ == PlaybackMode::Loop) {
-            time_ = std::fmod(time_, c->duration);
-        } else if (time_ >= c->duration) {
-            time_ = c->duration; state_ = PlaybackState::Finished;
+            time_ = std::fmod(time_, clip->duration);
+        } else if (time_ >= clip->duration) {
+            time_ = clip->duration;
+            state_ = PlaybackState::Finished;
         }
+
         dirty_ = true;
     }
-    if (dirty_) { evaluate(); dirty_ = false; }
+
+    if (dirty_) {
+        evaluate();
+        dirty_ = false;
+    }
 }
 
 void Animator::evaluate() {
@@ -119,10 +124,14 @@ void Animator::evaluate() {
                 glm::mat4_cast(r) * glm::scale(glm::mat4(1),s) * base.residual;
         }
     }
-    for (std::size_t i=0; i<data.size(); ++i) {
-        pose_->global[i] = data[i].parent < 0 ? local[i] :
-            pose_->global[static_cast<std::size_t>(data[i].parent)] * local[i];
-        if (auto* node = object().scene().find(nodes_[i]))
-            node->transform().setLocalMatrix(local[i]);
-    }
+        for (std::size_t i = 0; i < data.size(); ++i) {
+            pose_->global[i] = data[i].parent < 0 ? local[i] :
+                pose_->global[static_cast<std::size_t>(data[i].parent)] * local[i];
+
+            if (auto* node = object().scene().find(nodes_[i])) {
+                node->transform().setLocalMatrix(local[i]);
+            }
+        }
+
+        ++pose_->revision;
 }

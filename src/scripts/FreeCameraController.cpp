@@ -62,7 +62,6 @@ namespace {
     // Fábrica y registro del comportamiento
     // ==============================
     std::unique_ptr<Component> create(BehaviorContext& context, const BehaviorParameters& parameters) {
-        parameters.allowOnly({"speed", "sensitivity", "boost"});
         return std::make_unique<FreeCameraController>(context.input, parameters.get("speed", 5.0f), parameters.get("sensitivity", 0.12f), parameters.get("boost", 3.0f));
     }
 

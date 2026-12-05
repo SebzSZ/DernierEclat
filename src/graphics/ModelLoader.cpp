@@ -5,6 +5,7 @@
 #include <iostream>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 #include <assimp/Importer.hpp>
 #include <assimp/postprocess.h>
@@ -15,23 +16,50 @@
 #include "graphics/ModelLoader.h"
 
 namespace {
-    glm::mat4 matrix(const aiMatrix4x4& a) {
-        return glm::mat4(a.a1,a.b1,a.c1,a.d1, a.a2,a.b2,a.c2,a.d2,
-                        a.a3,a.b3,a.c3,a.d3, a.a4,a.b4,a.c4,a.d4);
+    glm::mat4 matrix(const aiMatrix4x4& source) {
+        return glm::mat4(
+            source.a1, source.b1, source.c1, source.d1,
+            source.a2, source.b2, source.c2, source.d2,
+            source.a3, source.b3, source.c3, source.d3,
+            source.a4, source.b4, source.c4, source.d4);
     }
-    glm::vec3 vector(const aiVector3D& v) { return {v.x,v.y,v.z}; }
-    glm::quat quaternion(const aiQuaternion& q) { return glm::normalize(glm::quat(q.w,q.x,q.y,q.z)); }
-    glm::vec3 color(const aiColor3D& c) { return {c.r,c.g,c.b}; }
-    void warn(const std::string& text) { std::cerr << "[Model] " << text << '\n'; }
-    template<class T> void sortKeys(std::vector<AnimationKey<T>>& keys) {
-        std::stable_sort(keys.begin(),keys.end(),[](const auto& a,const auto& b){ return a.time<b.time; });
+
+    glm::vec3 vector(const aiVector3D& source) {
+        return {source.x, source.y, source.z};
+    }
+
+    glm::quat quaternion(const aiQuaternion& source) {
+        return glm::normalize(
+            glm::quat(source.w, source.x, source.y, source.z));
+    }
+
+    glm::vec3 color(const aiColor3D& source) {
+        return {source.r, source.g, source.b};
+    }
+
+    void warn(const std::string& message) {
+        std::cerr << "[Model] " << message << '\n';
+    }
+
+    template<class T>
+    void sortKeys(std::vector<AnimationKey<T>>& keys) {
+        std::stable_sort(
+            keys.begin(),
+            keys.end(),
+            [](const auto& a, const auto& b) {
+                return a.time < b.time;
+            });
     }
 }
-
 std::shared_ptr<const Model> ModelLoader::load(const std::filesystem::path& path) {
     const auto full = std::filesystem::weakly_canonical(std::filesystem::absolute(path));
     const auto cacheKey = full.generic_u8string();
-    if (auto cached=cache_[cacheKey].lock()) return cached;
+    const auto cached = cache_.find(cacheKey);
+    if (cached != cache_.end()) {
+        if (auto model = cached->second.lock()) {
+            return model;
+        }
+    }
     auto extension=full.extension().string();
     std::transform(extension.begin(),extension.end(),extension.begin(), [](unsigned char c){ return static_cast<char>(std::tolower(c)); });
     if (extension!=".obj" && extension!=".fbx")
@@ -97,7 +125,7 @@ std::shared_ptr<const Model> ModelLoader::load(const std::filesystem::path& path
                         }
                         result=std::make_shared<Texture2D>(image->mWidth,image->mHeight,rgba.data(),space);
                     }
-                } catch (const std::exception& e) {
+                } catch (const Texture2D::LoadError& e) {
                     warn(std::string("Textura incrustada invalida: ")+e.what());
                     result=textures_.missing(space);
                 }
@@ -125,15 +153,15 @@ std::shared_ptr<const Model> ModelLoader::load(const std::filesystem::path& path
             result.shininess=std::max(1.0f,value);
         if (mat->Get(AI_MATKEY_SHININESS_STRENGTH,value)==AI_SUCCESS && std::isfinite(value))
             result.specular=std::max(0.0f,value);
+        if (mat->Get(AI_MATKEY_OPACITY, value) == AI_SUCCESS && std::isfinite(value))
+            result.opacity = value;
         result.albedo=texture(mat,{aiTextureType_DIFFUSE,aiTextureType_BASE_COLOR},TextureColorSpace::sRGB);
         result.normal=texture(mat,{aiTextureType_NORMALS},TextureColorSpace::Linear);
         result.height=texture(mat,{aiTextureType_HEIGHT,aiTextureType_DISPLACEMENT},TextureColorSpace::Linear);
         result.occlusion=texture(mat,{aiTextureType_AMBIENT_OCCLUSION,aiTextureType_LIGHTMAP},TextureColorSpace::Linear);
         result.specularMap=texture(mat,{aiTextureType_SPECULAR},TextureColorSpace::Linear);
+        result.opacityMap = texture(mat, {aiTextureType_OPACITY}, TextureColorSpace::Linear);
         if (result.specularMap && result.specular==0) result.specular=1;
-        if (mat->GetTextureCount(aiTextureType_OPACITY) ||
-            (mat->Get(AI_MATKEY_OPACITY,value)==AI_SUCCESS && value<1))
-            warn("Material transparente importado como opaco; transparencia fuera de este alcance.");
         model->materials_.push_back(std::move(result));
     }
     if (model->materials_.empty()) model->materials_.emplace_back();
@@ -141,11 +169,12 @@ std::shared_ptr<const Model> ModelLoader::load(const std::filesystem::path& path
         const auto* mesh=source->mMeshes[i];
         if (!mesh->mNumVertices || !mesh->mNumFaces)
             throw std::runtime_error("[Model] Malla sin triangulos.");
-        if (mesh->mNumBones>MaxSkinBones)
-            throw std::runtime_error("[Model] Malla incompatible: excede 128 huesos.");
+        if (mesh->mNumBones > MaxSkinBones)
+            throw std::runtime_error("[Model] Malla incompatible: excede " + std::to_string(MaxSkinBones) + " huesos.");
         ModelMesh part;
         part.material=mesh->mMaterialIndex<model->materials_.size()?mesh->mMaterialIndex:0;
         MeshData data;
+        data.hasUV = mesh->HasTextureCoords(0) != 0;
         data.vertices.resize(mesh->mNumVertices);
         for (unsigned j=0;j<mesh->mNumVertices;++j) {
             auto& v=data.vertices[j];
@@ -180,7 +209,7 @@ std::shared_ptr<const Model> ModelLoader::load(const std::filesystem::path& path
                 data.vertices[j].boneWeights[static_cast<int>(k)]=list[k].second/sum;
             }
         }
-        part.mesh=std::make_shared<Mesh>(data);
+        part.mesh = std::make_shared<Mesh>(std::move(data));
         model->meshes_.push_back(std::move(part));
     }
     if (model->meshes_.empty()) throw std::runtime_error("[Model] Archivo sin mallas.");

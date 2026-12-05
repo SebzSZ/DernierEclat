@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -47,7 +48,10 @@ struct ModelMesh {
     std::vector<SkinBone> bones;
 };
 
-struct ModelPose { std::vector<glm::mat4> global; };
+struct ModelPose {
+    std::vector<glm::mat4> global;
+    std::uint64_t revision = 0;
+};
 
 class Model : public std::enable_shared_from_this<Model> {
 public:
@@ -59,8 +63,8 @@ private:
     friend class ModelLoader;
     struct ImportedMaterial {
         glm::vec3 color{1}, specularColor{1};
-        float specular = 0.3f, shininess = 32;
-        std::shared_ptr<Texture2D> albedo, normal, height, occlusion, specularMap;
+        float specular = 0.3f, shininess = 32, opacity = 1.0f;
+        std::shared_ptr<Texture2D> albedo, normal, height, occlusion, specularMap, opacityMap;
     };
     std::vector<ModelNode> nodes_;
     std::vector<ModelMesh> meshes_;

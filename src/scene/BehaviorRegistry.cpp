@@ -31,7 +31,6 @@ void BehaviorRegistry::validate() {
 }
 
 std::unique_ptr<Component> BehaviorRegistry::create(const std::string& name, BehaviorContext& context, const BehaviorParameters& parameters) {
-    validate();
     for (auto* entry = BehaviorRegistration::head(); entry; entry = entry->next_) {
         if (name != entry->name_) continue;
         try {

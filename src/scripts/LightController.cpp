@@ -114,7 +114,6 @@ namespace {
     // Fábrica y registro del comportamiento
     // ==============================
     std::unique_ptr<Component> create(BehaviorContext& context, const BehaviorParameters& parameters) {
-        parameters.allowOnly({});
         return std::make_unique<LightController>(context.input, context.lighting);
     }
     const BehaviorRegistration registration("LightController", create);

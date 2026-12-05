@@ -32,7 +32,6 @@ void SceneRegistry::validate() {
 }
 
 void SceneRegistry::build(const std::string& name, Application& app, const std::filesystem::path& assets) {
-    validate();
     if (app.scene().objectCount() != 0)
         throw std::logic_error("[SceneRegistry] El montaje inicial requiere una escena vacía.");
     for (auto* entry = SceneRegistration::head(); entry; entry = entry->next_) {

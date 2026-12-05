@@ -65,8 +65,6 @@ void Scene::flushDestroyed() {
 // ==============================
 void Scene::update(float deltaTime) {
     if (updating_) throw std::logic_error("[Scene] La actualizacion no es reentrante");
-     if (deltaTime < 0.0f)
-        throw std::invalid_argument("[Scene] deltaTime no puede ser negativo");
 
     // Captura los componentes al inicio: los añadidos durante callbacks no reciben
     // callbacks hasta la siguiente actualización. Las bajas se liberan al finalizar

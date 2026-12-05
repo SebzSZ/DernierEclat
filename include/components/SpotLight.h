@@ -25,7 +25,6 @@ public:
     float innerAngle = 20.0f;
     float outerAngle = 30.0f;
     SpotShadowSettings shadows;
-    void validate() const;
     glm::vec3 position() const;
     glm::vec3 direction() const;
     glm::mat4 lightSpaceMatrix() const;

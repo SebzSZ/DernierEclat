@@ -5,7 +5,40 @@
 #include <vector>
 
 #include "graphics/LightingSettings.h"
+#include "graphics/Model.h"
 #include "graphics/ShaderProgram.h"
+
+namespace {
+    std::vector<char> shaderInfoLog(GLuint shader) {
+        GLint length = 0;
+        glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &length);
+
+        std::vector<char> log(
+            static_cast<std::size_t>(length > 0 ? length : 1),
+            '\0');
+        glGetShaderInfoLog(
+            shader,
+            static_cast<GLsizei>(log.size()),
+            nullptr,
+            log.data());
+        return log;
+    }
+
+    std::vector<char> programInfoLog(GLuint program) {
+        GLint length = 0;
+        glGetProgramiv(program, GL_INFO_LOG_LENGTH, &length);
+
+        std::vector<char> log(
+            static_cast<std::size_t>(length > 0 ? length : 1),
+            '\0');
+        glGetProgramInfoLog(
+            program,
+            static_cast<GLsizei>(log.size()),
+            nullptr,
+            log.data());
+        return log;
+    }
+}
 
 // ==============================
 // Construcción y liberación del programa
@@ -26,7 +59,9 @@ GLuint ShaderProgram::compile(GLenum stage, const std::filesystem::path& path) {
         "#define MAX_POINT_LIGHTS " +
         std::to_string(LightingSettings::MaxPointLights) + "\n" +
         "#define MAX_SPOT_LIGHTS " +
-        std::to_string(LightingSettings::MaxSpotLights) + "\n";
+        std::to_string(LightingSettings::MaxSpotLights) + "\n" +
+        "#define MAX_SKIN_BONES " +
+        std::to_string(MaxSkinBones) + "\n";
 
     source.insert(versionEnd + 1, defines);
     const char* text = source.c_str();
@@ -37,12 +72,10 @@ GLuint ShaderProgram::compile(GLenum stage, const std::filesystem::path& path) {
     GLint success = GL_FALSE;
     glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
     if (!success) {
-        GLint length = 0;
-        glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &length);
-        std::vector<char> log(static_cast<std::size_t>(length > 0 ? length : 1), '\0');
-        glGetShaderInfoLog(shader, static_cast<GLsizei>(log.size()), nullptr, log.data());
+        const auto log = shaderInfoLog(shader);
         glDeleteShader(shader);
-        throw std::runtime_error("[Shader] Error al compilar " + path.u8string() + ":\n" + log.data());
+        throw std::runtime_error(
+            "[Shader] Error al compilar " + path.u8string() + ":\n" + log.data());
     }
     return shader;
 }
@@ -61,12 +94,10 @@ ShaderProgram::ShaderProgram(const std::filesystem::path& vertexFile, const std:
         GLint success = GL_FALSE;
         glGetProgramiv(program_, GL_LINK_STATUS, &success);
         if (!success) {
-            GLint length = 0;
-            glGetProgramiv(program_, GL_INFO_LOG_LENGTH, &length);
-            std::vector<char> log(static_cast<std::size_t>(length > 0 ? length : 1), '\0');
-            glGetProgramInfoLog(program_, static_cast<GLsizei>(log.size()), nullptr, log.data());
-            throw std::runtime_error("[Shader] Error de enlace (" + vertexFile.u8string() + ", "
-                                     + fragmentFile.u8string() + "):\n" + log.data());
+            const auto log = programInfoLog(program_);
+            throw std::runtime_error(
+                "[Shader] Error de enlace (" + vertexFile.u8string() + ", "
+                + fragmentFile.u8string() + "):\n" + log.data());
         }
     } catch (...) {
         // Si la construcción falla, el destructor de ShaderProgram no se ejecuta.
@@ -133,22 +164,40 @@ void ShaderProgram::setInt(const std::string& name, int value) {
 }
 
 void ShaderProgram::setBones(const std::vector<glm::mat4>& matrices) {
-    if (matrices.size()>128) throw std::runtime_error("[Shader] Limite de 128 huesos.");
-    if (!bonesBuffer_) {
-        const auto block=glGetUniformBlockIndex(program_,"SkinPalette");
-        if (block==GL_INVALID_INDEX)
-            throw std::runtime_error("[Shader] El shader no admite SkinPalette.");
-        GLint limit=0;
-        glGetIntegerv(GL_MAX_UNIFORM_BLOCK_SIZE,&limit);
-        if (limit<128*64) throw std::runtime_error("[Shader] Bloque de huesos no soportado.");
-        glGenBuffers(1,&bonesBuffer_);
-        glBindBuffer(GL_UNIFORM_BUFFER,bonesBuffer_);
-        glBufferData(GL_UNIFORM_BUFFER,128*64,nullptr,GL_STREAM_DRAW);
-        glUniformBlockBinding(program_,block,0);
+    if (matrices.size() > MaxSkinBones) {
+        throw std::runtime_error(
+            "[Shader] Limite de " + std::to_string(MaxSkinBones) + " huesos.");
     }
-    glBindBuffer(GL_UNIFORM_BUFFER,bonesBuffer_);
-    if (!matrices.empty())
-        glBufferSubData(GL_UNIFORM_BUFFER,0,static_cast<GLsizeiptr>(matrices.size()*sizeof(glm::mat4)),matrices.data());
-    glBindBufferBase(GL_UNIFORM_BUFFER,0,bonesBuffer_);
-    glBindBuffer(GL_UNIFORM_BUFFER,0);
+
+    if (!bonesBuffer_) {
+        const auto block = glGetUniformBlockIndex(program_, "SkinPalette");
+        if (block == GL_INVALID_INDEX) {
+            throw std::runtime_error("[Shader] El shader no admite SkinPalette.");
+        }
+
+        GLint limit = 0;
+        glGetIntegerv(GL_MAX_UNIFORM_BLOCK_SIZE, &limit);
+
+        const GLsizeiptr paletteBytes =
+            static_cast<GLsizeiptr>(MaxSkinBones) *
+            static_cast<GLsizeiptr>(sizeof(glm::mat4));
+        if (limit < paletteBytes) {
+            throw std::runtime_error("[Shader] Bloque de huesos no soportado.");
+        }
+
+        glGenBuffers(1, &bonesBuffer_);
+        glBindBuffer(GL_UNIFORM_BUFFER, bonesBuffer_);
+        glBufferData(GL_UNIFORM_BUFFER, paletteBytes, nullptr, GL_STREAM_DRAW);
+        glUniformBlockBinding(program_, block, 0);
+    }
+
+    glBindBuffer(GL_UNIFORM_BUFFER, bonesBuffer_);
+    if (!matrices.empty()) {
+        const auto bytes = static_cast<GLsizeiptr>(
+            matrices.size() * sizeof(glm::mat4));
+        glBufferSubData(GL_UNIFORM_BUFFER, 0, bytes, matrices.data());
+    }
+
+    glBindBufferBase(GL_UNIFORM_BUFFER, 0, bonesBuffer_);
+    glBindBuffer(GL_UNIFORM_BUFFER, 0);
 }

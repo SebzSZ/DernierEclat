@@ -1,7 +1,6 @@
 #pragma once
 
 #include <memory>
-#include <cmath>
 #include <stdexcept>
 #include <utility>
 
@@ -9,7 +8,7 @@
 #include "graphics/ShaderProgram.h"
 #include "scene/Component.h"
 
-enum class AlphaMode { Opaque, Mask };
+enum class AlphaMode { Opaque, Mask, Blend };
 
 enum class ShadingModel { Unlit, BlinnPhong };
 
@@ -40,8 +39,6 @@ public:
     void setTiling(glm::vec2 value) { tiling_ = value; }
     glm::vec2 tiling() const { return tiling_; }
     void setSpecular(float strength, float shininess) {
-        if (strength < 0.0f || shininess < 1.0f)
-            throw std::invalid_argument("[Material] Specular >= 0 y shininess >= 1.");
         specular_ = strength;
         shininess_ = shininess;
     }
@@ -52,19 +49,17 @@ public:
     void setHeightMap(std::shared_ptr<Texture2D> value) { height_=std::move(value); }
     void setOcclusionMap(std::shared_ptr<Texture2D> value) { occlusion_=std::move(value); }
     void setSpecularMap(std::shared_ptr<Texture2D> value) { specularMap_=std::move(value); }
+    void setOpacityMap(std::shared_ptr<Texture2D> value) { opacityMap_ = std::move(value); }
     const auto& normalMap() const { return normal_; }
     const auto& heightMap() const { return height_; }
     const auto& occlusionMap() const { return occlusion_; }
     const auto& specularMap() const { return specularMap_; }
+    const auto& opacityMap() const { return opacityMap_; }
     void setSpecularColor(glm::vec3 value) { specularColor_=value; }
     glm::vec3 specularColor() const { return specularColor_; }
-    void setNormalStrength(float value) { validate(value); normalStrength_=value; }
-    void setHeightScale(float value) { validate(value); heightScale_=value; }
-    void setOcclusionStrength(float value) {
-        validate(value);
-        if (value>1) throw std::invalid_argument("[Material] Oclusion debe estar entre 0 y 1.");
-        occlusionStrength_=value;
-    }
+    void setNormalStrength(float value) { normalStrength_ = value; }
+    void setHeightScale(float value) { heightScale_ = value; }
+    void setOcclusionStrength(float value) { occlusionStrength_ = value; }
     void setFlipNormalY(bool value) { flipNormalY_=value; }
     float normalStrength() const { return normalStrength_; }
     float heightScale() const { return heightScale_; }
@@ -73,19 +68,16 @@ public:
 
     void setAlphaMode(AlphaMode mode) { alphaMode_ = mode; }
     AlphaMode alphaMode() const { return alphaMode_; }
-    void setAlphaCutoff(float value) {
-        if (!std::isfinite(value) || value<0 || value>1)
-            throw std::invalid_argument("[Material] Alpha cutoff debe estar entre 0 y 1.");
-        alphaCutoff_ = value;
-    }
+    void setAlphaCutoff(float value) { alphaCutoff_ = value; }
     float alphaCutoff() const { return alphaCutoff_; }
+    void setOpacity(float value) { opacity_ = value; }
+    float opacity() const { return opacity_; }
+
 private:
     AlphaMode alphaMode_ = AlphaMode::Opaque;
     float alphaCutoff_ = 0.5f;
-    static void validate(float v) {
-        if (!std::isfinite(v) || v<0) throw std::invalid_argument("[Material] Valor no negativo y finito requerido.");
-    }
-    std::shared_ptr<Texture2D> normal_,height_,occlusion_,specularMap_;
+    float opacity_ = 1.0f;
+    std::shared_ptr<Texture2D> normal_,height_,occlusion_,specularMap_,opacityMap_;
     glm::vec3 specularColor_{1};
     float normalStrength_=1, heightScale_=0.04f, occlusionStrength_=1;
     bool flipNormalY_=false;

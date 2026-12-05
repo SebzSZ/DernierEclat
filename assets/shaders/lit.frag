@@ -31,6 +31,7 @@ uniform float uSpecular;
 uniform float uShininess;
 uniform float uAmbient;
 uniform bool uFiltered;
+uniform bool uHasUV;
 
 uniform bool uDirectionalEnabled;
 uniform bool uDirectionalShadows;
@@ -40,6 +41,11 @@ uniform vec3 uDirectionalColor;
 uniform float uDirectionalIntensity;
 uniform float uDirectionalMinimumBias;
 uniform float uDirectionalSlopeBias;
+
+uniform bool uAlphaBlend;
+uniform bool uHasOpacityMap;
+uniform float uOpacity;
+uniform sampler2D uOpacityMap;
 
 struct PointLightData {
     vec3 position;
@@ -296,7 +302,8 @@ vec3 directLight(
 // Parallax occlusion mapping. Blanco=alto, negro=profundo; repetición de UV.
 // No modifica geometría, silueta ni mapas de sombras.
 vec2 parallaxUV(vec2 uv, vec3 viewTS) {
-    if (!uHasHeight || uHeightScale<=0 || viewTS.z<=0.05) return uv;
+    if (!uHasUV || !uHasHeight || uHeightScale <= 0.0 || viewTS.z <= 0.05)
+        return uv;
     float layers = mix(64.0, 24.0, clamp(abs(viewTS.z), 0.0, 1.0));
     float stepDepth=1.0/layers;
     vec2 delta=viewTS.xy/max(viewTS.z,0.1)*uHeightScale/layers;
@@ -334,19 +341,23 @@ void main() {
     vec3 towardView=viewDelta/max(length(viewDelta),0.00001);
     vec2 uv=parallaxUV(vUV*uTiling,transpose(tbn)*towardView);
     vec3 albedo=toLinear(uColor);
-    vec4 albedoSample=uHasTexture?texture(uAlbedo,uv):vec4(1);
     // El recorte usa UV base: coincide con las sombras, sin depender del parallax de cámara.
-    if(uAlphaMask && uHasTexture && texture(uAlbedo,vUV*uTiling).a<uAlphaCutoff) discard;
-    albedo*=albedoSample.rgb;
-    if(uHasNormal) {
+    if (uHasUV && uAlphaMask && uHasTexture && texture(uAlbedo, vUV * uTiling).a < uAlphaCutoff)
+        discard;
+    if (uHasUV && uHasTexture) {
+        albedo *= texture(uAlbedo, uv).rgb;
+    }
+    if (uHasUV && uHasNormal) {
         vec3 mapped=texture(uNormalMap,uv).xyz*2.0-1.0;
         mapped.xy*=uNormalStrength;
         if(uFlipNormalY) mapped.y=-mapped.y;
         if(dot(mapped,mapped)>0.000001) normal=normalize(tbn*normalize(mapped));
     }
     materialSpecular=toLinear(uSpecularColor);
-    if(uHasSpecular) materialSpecular*=texture(uSpecularMap,uv).rgb;
-    float ao=uHasOcclusion ? mix(1.0,texture(uOcclusionMap,uv).r,uOcclusionStrength):1.0;
+    if (uHasUV && uHasSpecular) {
+        materialSpecular *= texture(uSpecularMap, uv).rgb;
+    }
+    float ao = uHasUV && uHasOcclusion ? mix(1.0, texture(uOcclusionMap, uv).r, uOcclusionStrength) : 1.0;
     vec3 result=albedo*uAmbient*ao;
 
     if (uDirectionalEnabled) {
@@ -431,5 +442,11 @@ void main() {
     // Compresión tonal de Reinhard por canal antes de la conversión de salida a sRGB.
     // Opaque y Mask escriben profundidad; Mask ya descartó los texeles transparentes.
     result = result / (result + vec3(1.0));
-    fragmentColor = vec4(result, 1.0);
+    float outputAlpha = 1.0;
+    if (uAlphaBlend) {
+        outputAlpha = uOpacity;
+        if (uHasTexture) outputAlpha *= texture(uAlbedo, uv).a;
+        if (uHasOpacityMap) outputAlpha *= texture(uOpacityMap, uv).r;
+    }
+    fragmentColor = vec4(result, outputAlpha);
 }

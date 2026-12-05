@@ -1,8 +1,10 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include "graphics/Mesh.h"
 #include "graphics/Model.h"
@@ -33,4 +35,7 @@ private:
     std::shared_ptr<const Model> model_;
     std::shared_ptr<ModelPose> pose_;
     std::size_t node_ = 0, meshIndex_ = 0;
+    mutable std::vector<glm::mat4> paletteCache_;
+    mutable std::uint64_t paletteRevision_ = 0;
+    mutable bool paletteCached_ = false;
 };

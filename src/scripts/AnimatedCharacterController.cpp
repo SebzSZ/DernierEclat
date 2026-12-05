@@ -15,7 +15,6 @@ namespace {
             animator_=object().getComponent<Animator>();
             if (!animator_ || idle_>=animator_->clips().size() || moving_>=animator_->clips().size())
                 throw std::runtime_error("[Character] Se requieren Animator y dos indices de clips validos.");
-            if (idle_==moving_) throw std::runtime_error("[Character] Idle y movimiento deben ser clips distintos.");
             animator_->play(idle_);
         }
         void onUpdate(float dt) override {
@@ -42,15 +41,14 @@ namespace {
         Animator* animator_=nullptr; // Pertenece al mismo objeto, no se elimina individualmente.
     };
     std::unique_ptr<Component> create(BehaviorContext& context,const BehaviorParameters& p) {
-        p.allowOnly({"speed","idleClip","moveClip","yawOffset"});
-        const auto index=[](float v) {
-            if(!std::isfinite(v) || v<0 || v>100000 || std::floor(v)!=v)
+        const auto index = [](float value) {
+            if (!std::isfinite(value) || value < 0 ||
+                static_cast<long double>(value) >=
+                    static_cast<long double>(std::numeric_limits<std::size_t>::max()))
                 throw std::invalid_argument("[Character] Indice de clip invalido.");
-            return static_cast<std::size_t>(v);
+            return static_cast<std::size_t>(value);
         };
         const float speed=p.get("speed",3), yaw=p.get("yawOffset",0);
-        if(!std::isfinite(speed) || speed<0 || !std::isfinite(yaw))
-            throw std::invalid_argument("[Character] Velocidad/orientacion invalida.");
         return std::make_unique<AnimatedCharacterController>(
             context.input,speed,index(p.get("idleClip",0)),index(p.get("moveClip",1)),yaw);
     }

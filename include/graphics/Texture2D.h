@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <glad/glad.h>
+#include <stdexcept>
 
 // El espacio describe los datos de entrada: sRGB se decodifica al muestrear; Linear no.
 enum class TextureColorSpace { sRGB, Linear };
@@ -21,6 +22,11 @@ public:
     Texture2D(const Texture2D&) = delete;
     Texture2D& operator=(const Texture2D&) = delete;
     void bind(unsigned int unit) const;
+
+    class LoadError final : public std::runtime_error {
+    public:
+        using std::runtime_error::runtime_error;
+    };
     
 private:
     friend class TextureLoader;

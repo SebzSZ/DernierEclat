@@ -24,7 +24,6 @@ public:
     float intensity = 2.0f;
     float range = 12.0f;
     PointShadowSettings shadows;
-    void validate() const;
     glm::vec3 position() const;
     std::array<glm::mat4, 6> shadowMatrices() const;
 };

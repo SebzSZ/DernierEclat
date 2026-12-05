@@ -1,5 +1,4 @@
 #include <glm/gtc/matrix_transform.hpp>
-#include <stdexcept>
 #include <glm/gtx/matrix_decompose.hpp>
 
 #include "scene/Transform.h"
@@ -13,9 +12,6 @@ void Transform::setPosition(const glm::vec3& value) {
 }
 
 void Transform::setRotation(const glm::quat& value) {
-    if (glm::dot(value, value) < 1e-12f)
-        throw std::invalid_argument("[Transform] El cuaternión no puede ser nulo.");
-
     exactMatrix_ = false;
     rotation_ = glm::normalize(value);
 }
@@ -43,9 +39,6 @@ void Transform::translate(const glm::vec3& offset) {
 }
 
 void Transform::rotate(float degrees, const glm::vec3& axis) {
-    if (glm::dot(axis, axis) < 1e-12f)
-        throw std::invalid_argument("[Transform] El eje de rotación no puede ser nulo.");
-
     const auto delta = glm::angleAxis(glm::radians(degrees), glm::normalize(axis));
     // El orden de multiplicación conserva el giro en ejes locales.
     setRotation(rotation_ * delta);

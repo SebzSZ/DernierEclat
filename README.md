@@ -4,7 +4,7 @@ Videojuego desarrollado como proyecto final de la materia Computación Gráfica 
 
 ## Tecnologías y requisitos
 
-- CMake 3.16 o posterior.
+- CMake 3.22 o posterior.
 - Compilador de C y C++ con soporte para C++17.
 - GPU/controlador compatible con OpenGL 3.3 Core.
 
@@ -40,7 +40,8 @@ Al terminar la compilación, iniciar el juego con el ejecutable generado:
 │   └── stb/           # Decodificador de imágenes incluido
 ├── src/               # Implementaciones y comportamientos registrados
 ├── test/
-│   └── LightingScene.cpp  # Escena de demostración cargada al iniciar
+│   ├── LightScene.cpp   # Registra LightingScene, cargada al iniciar
+│   └── ModelScene.cpp   # Registra ModelScene
 ├── CMakeLists.txt
 └── README.md
 ```

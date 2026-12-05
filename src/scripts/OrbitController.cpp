@@ -42,12 +42,10 @@ namespace {
     std::unique_ptr<Component> createOrbitController(
         BehaviorContext&,
         const BehaviorParameters& parameters) {
+            const float speed = parameters.get("speed", 1.0f);
 
-        parameters.allowOnly({"speed"});
-        const float speed = parameters.get("speed", 1.0f);
-
-        return std::make_unique<OrbitController>(speed);
-    }
+            return std::make_unique<OrbitController>(speed);
+        }
 
     const BehaviorRegistration registration(
         "OrbitController",
