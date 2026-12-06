@@ -156,6 +156,24 @@ std::shared_ptr<const Model> ModelLoader::load(const std::filesystem::path& path
         if (mat->Get(AI_MATKEY_OPACITY, value) == AI_SUCCESS && std::isfinite(value))
             result.opacity = value;
         result.albedo=texture(mat,{aiTextureType_DIFFUSE,aiTextureType_BASE_COLOR},TextureColorSpace::sRGB);
+        const bool hasAlbedoReference = mat->GetTextureCount(aiTextureType_DIFFUSE) != 0 || mat->GetTextureCount(aiTextureType_BASE_COLOR) != 0;
+        if (!result.albedo && !hasAlbedoReference) {
+            aiString materialName;
+            if (mat->Get(AI_MATKEY_NAME, materialName) == AI_SUCCESS) {
+                std::string stem = materialName.C_Str();
+                const bool safeName = !stem.empty() &&
+                    std::all_of(stem.begin(), stem.end(), [](unsigned char c) {
+                        return std::isalnum(c) || c == '_' || c == '-';
+                    });
+                if (safeName) {
+                    std::transform(stem.begin(), stem.end(), stem.begin(),
+                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                    const auto inferred = full.parent_path() / (stem + "_color.png");
+                    if (std::filesystem::is_regular_file(inferred))
+                        result.albedo = textures_.load(inferred, TextureColorSpace::sRGB);
+                }
+            }
+        }
         result.normal=texture(mat,{aiTextureType_NORMALS},TextureColorSpace::Linear);
         result.height=texture(mat,{aiTextureType_HEIGHT,aiTextureType_DISPLACEMENT},TextureColorSpace::Linear);
         result.occlusion=texture(mat,{aiTextureType_AMBIENT_OCCLUSION,aiTextureType_LIGHTMAP},TextureColorSpace::Linear);

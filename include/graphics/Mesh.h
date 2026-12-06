@@ -40,6 +40,9 @@ public:
     void draw() const;
     GLsizei indexCount() const { return indexCount_; }
     bool hasUV() const { return hasUV_; }
+    // Centro del AABB de la geometría original, sin deformación por skinning.
+    // Sirve para ordenar transparencias aproximadamente, no como bounds animados.
+    const glm::vec3& localCenter() const { return localCenter_; }
 
 private:
     // ==============================
@@ -50,4 +53,5 @@ private:
     GLuint ebo_ = 0;
     GLsizei indexCount_ = 0;
     bool hasUV_ = true;
+    glm::vec3 localCenter_{0.0f};
 };

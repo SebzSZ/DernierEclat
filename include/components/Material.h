@@ -66,6 +66,10 @@ public:
     float occlusionStrength() const { return occlusionStrength_; }
     bool flipNormalY() const { return flipNormalY_; }
 
+    // Opaque ignora opacidad. Mask recorta opacity * albedo.a * opacityMap.r
+    // con UV originales, también en sombras. Blend combina esas fuentes sin
+    // recorte y no proyecta sombras. Cada mapa ausente aporta 1.
+    // Puede reemplazar la heurística del importador sin cambiar las texturas.
     void setAlphaMode(AlphaMode mode) { alphaMode_ = mode; }
     AlphaMode alphaMode() const { return alphaMode_; }
     void setAlphaCutoff(float value) { alphaCutoff_ = value; }

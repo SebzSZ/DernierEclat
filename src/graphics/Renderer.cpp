@@ -42,8 +42,6 @@ namespace {
         return result;
     }
 
-    // Proyectar sombras depende de castsShadow(), no del modelo de iluminación.
-    // También se exige un Material presente y habilitado, incluso para objetos unlit.
     void bindSurface(const Material& material, ShaderProgram& shader, bool hasUV) {
         shader.setInt("uAlbedo",0);
         shader.setVector2("uTiling",material.tiling());
@@ -72,6 +70,8 @@ namespace {
             glBindTexture(GL_TEXTURE_2D, 0);
         }
     }
+    // Proyectar sombras depende de castsShadow(), no del modelo de iluminación.
+    // Exige Material habilitado y excluye Blend, también para objetos unlit.
     void drawCasters(Scene& scene, ShaderProgram& shader) {
         for (const auto& entry : scene.objects()) {
             if (!entry->isActiveInHierarchy()) continue;
@@ -310,8 +310,8 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height)
     // Direccional y spotlight comparten la pasada de profundidad proyectada;
     // cambia la matriz de proyección. El bias de comparación se aplica en lit.frag.
     auto renderProjectedShadow =
-        [&](ShadowMap& map, const glm::mat4& matrix, const char* label) {
-            map.resize(lighting_.resolution, label);
+        [&](ShadowMap& map, const glm::mat4& matrix) {
+            map.resize(lighting_.resolution);
             map.begin();
             depthShader_->use();
             depthShader_->setMatrix4("uLightSpace", matrix);
@@ -321,8 +321,7 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height)
     if (directionalShadow) {
         renderProjectedShadow(
             directionalMaps_[0],
-            directionalSpace,
-            "Sombras direccionales");
+            directionalSpace);
     }
 
     for (std::size_t i = 0; i < spots.size(); ++i) {
@@ -330,8 +329,7 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height)
 
         renderProjectedShadow(
             spotMaps_[i],
-            spotSpaces[i],
-            "Sombras spotlight");
+            spotSpaces[i]);
     }
 
     for (std::size_t i = 0; i < points.size(); ++i) {
@@ -357,7 +355,7 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height)
     // ==============================
     // Vinculación de mapas para iluminación
     // ==============================
-    // Convención: 0..4 = material, 5 = sombra direccional,
+    // Convención: 0..4 = albedo y mapas de detalle, 5 = opacidad, 6 = sombra direccional,
     // después los mapas spotlight y, finalmente, los mapas puntuales.
     if (directionalShadow) {
         directionalMaps_[0].bind(DirectionalShadowUnit);
@@ -407,7 +405,7 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height)
         GameObject* object;
         MeshRenderer* drawable;
         Material* material;
-        float distanceSquared;
+        float viewDepth;
     };
 
     std::vector<DrawItem> opaqueItems;
@@ -426,15 +424,19 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height)
             throw std::logic_error("[Renderer] Falta Material en " + object.name());
         if (!material->isEnabled()) continue;
 
-        const auto offset = object.transform().worldPosition() - cameraPosition;
         DrawItem item{
             &object,
             drawable,
             material,
-            glm::dot(offset, offset)
+            0.0f
         };
 
         if (material->alphaMode() == AlphaMode::Blend) {
+            // Orden aproximado por geometría, no por pivote. Para skinning conserva
+            // el centro original: no representa los extremos de cada pose deformada.
+            const auto center = view * object.transform().worldMatrix() *
+                glm::vec4(drawable->mesh().localCenter(), 1.0f);
+            item.viewDepth = -center.z;
             blendItems.push_back(item);
         } else {
             opaqueItems.push_back(item);
@@ -445,7 +447,7 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height)
         blendItems.begin(),
         blendItems.end(),
         [](const DrawItem& a, const DrawItem& b) {
-            return a.distanceSquared > b.distanceSquared;
+            return a.viewDepth > b.viewDepth;
         });
 
     const auto drawItem = [&](const DrawItem& item) {
@@ -482,6 +484,7 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height)
                     static_cast<int>(SpotShadowBaseUnit + i));
             }
             shader.setInt("uFiltered", lighting_.filtered ? 1 : 0);
+            shader.setFloat("uShadowResolution", static_cast<float>(lighting_.resolution));
 
             uploadDirectionalLight(
                 shader, directional, directionalShadow, directionalSpace);

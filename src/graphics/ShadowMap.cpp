@@ -1,7 +1,7 @@
 #include <algorithm>
 #include <stdexcept>
+#include <string>
 
-#include "core/Console.h"
 #include "graphics/ShadowMap.h"
 
 // El propietario debe mantener activo el contexto hasta liberar estos recursos.
@@ -10,7 +10,7 @@ ShadowMap::~ShadowMap() {
     if (texture_) glDeleteTextures(1, &texture_);
 }
 
-void ShadowMap::resize(int resolution, const std::string& label) {
+void ShadowMap::resize(int resolution) {
     if (resolution == resolution_) return;
     GLint maximum = 0, viewport[2]{};
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maximum);

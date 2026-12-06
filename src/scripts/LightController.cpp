@@ -23,19 +23,7 @@ namespace {
             pitch_ = glm::degrees(std::asin(glm::clamp(rays.y, -1.0f, 1.0f)));
             yaw_ = glm::degrees(std::atan2(-rays.x, -rays.z));
 
-            // Luces puntuales y spot
-            for (const auto& entry : object().scene().objects()) {
-                if (!entry->isActiveInHierarchy())
-                    continue;
-                
-                if (auto* point = entry->getComponent<PointLight>())
-                    points_.push_back(point);
-
-                if (auto* spot = entry->getComponent<SpotLight>())
-                    spots_.push_back(spot);
-            }
-
-            // Imprimit controles
+            // Imprimir controles
             showControls();
         }
 
@@ -69,14 +57,20 @@ namespace {
 
             // Alternar luces puntuales
             if (input_.isKeyPressed(GLFW_KEY_F2)) {
-                for (PointLight* point : points_)
-                    point->setEnabled(!point->isEnabled());
+                for (const auto& entry : object().scene().objects()) {
+                    if (!entry->isActiveInHierarchy()) continue;
+                    if (auto* point = entry->getComponent<PointLight>())
+                        point->setEnabled(!point->isEnabled());
+                }
             }
 
-            // Alternar luces puntuales
+            // Alternar luces spot
             if (input_.isKeyPressed(GLFW_KEY_F3)) {
-                for (SpotLight* spot : spots_)
-                    spot->setEnabled(!spot->isEnabled());
+                for (const auto& entry : object().scene().objects()) {
+                    if (!entry->isActiveInHierarchy()) continue;
+                    if (auto* spot = entry->getComponent<SpotLight>())
+                        spot->setEnabled(!spot->isEnabled());
+                }
             }
         }
     
@@ -84,11 +78,8 @@ namespace {
         Input& input_;
         LightingSettings& lighting_;
         DirectionalLight* light_;
-        std::vector<PointLight*> points_;
-        std::vector<SpotLight*> spots_;
         float yaw_ = 0;
         float pitch_ = -55;
-        bool wasRotating_ = false;
 
         void showControls() {
             Console::begin("CONTROLES DE ILUMINACIÓN", "s");
@@ -113,7 +104,7 @@ namespace {
     // ==============================
     // Fábrica y registro del comportamiento
     // ==============================
-    std::unique_ptr<Component> create(BehaviorContext& context, const BehaviorParameters& parameters) {
+    std::unique_ptr<Component> create(BehaviorContext& context, const BehaviorParameters&) {
         return std::make_unique<LightController>(context.input, context.lighting);
     }
     const BehaviorRegistration registration("LightController", create);

@@ -186,8 +186,24 @@ void ShaderProgram::setBones(const std::vector<glm::mat4>& matrices) {
         }
 
         glGenBuffers(1, &bonesBuffer_);
+        if (!bonesBuffer_) {
+            throw std::runtime_error(
+                "[Shader] No se pudo crear SkinPalette del programa " + std::to_string(program_) +
+                ": " + std::to_string(paletteBytes) + " bytes solicitados.");
+        }
         glBindBuffer(GL_UNIFORM_BUFFER, bonesBuffer_);
         glBufferData(GL_UNIFORM_BUFFER, paletteBytes, nullptr, GL_STREAM_DRAW);
+        // Solo durante la creación: verifica la reserva sin consumir errores previos.
+        GLint64 allocatedBytes = 0;
+        glGetBufferParameteri64v(GL_UNIFORM_BUFFER, GL_BUFFER_SIZE, &allocatedBytes);
+        if (allocatedBytes != paletteBytes) {
+            glBindBuffer(GL_UNIFORM_BUFFER, 0);
+            glDeleteBuffers(1, &bonesBuffer_);
+            bonesBuffer_ = 0;
+            throw std::runtime_error(
+                "[Shader] Fallo al reservar SkinPalette del programa " + std::to_string(program_) +
+                ": " + std::to_string(paletteBytes) + " bytes solicitados.");
+        }
         glUniformBlockBinding(program_, block, 0);
     }
 

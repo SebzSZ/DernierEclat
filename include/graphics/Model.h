@@ -15,7 +15,7 @@ class GameObject;
 class ShaderProgram;
 class ModelLoader;
 
-inline constexpr unsigned MaxSkinBones = 128;
+inline constexpr unsigned MaxSkinBones = 256;
 
 template<class T> struct AnimationKey { double time; T value; };
 

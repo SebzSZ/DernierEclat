@@ -124,11 +124,14 @@ set_target_properties(DernierEclat PROPERTIES CXX_EXTENSIONS OFF)
 # ==============================
 # Recursos junto al ejecutable
 # ==============================
-# Copia los assets junto al binario para coincidir con las rutas de Application.
-add_custom_command(TARGET DernierEclat POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_CURRENT_SOURCE_DIR}/assets"
-        "$<TARGET_FILE_DIR:DernierEclat>/assets"
-    COMMENT "Copiando shaders y texturas"
+# Se ejecuta también sin reenlazado y conserva los archivos de contenido idéntico.
+# TARGET_FILE_DIR mantiene los recursos junto al binario en cada configuración.
+add_custom_target(DernierEclatAssets
+    COMMAND ${CMAKE_COMMAND}
+        "-DASSETS_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/assets"
+        "-DASSETS_DESTINATION=$<TARGET_FILE_DIR:DernierEclat>/assets"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/SyncAssets.cmake"
+    COMMENT "Sincronizando assets"
     VERBATIM
 )
+add_dependencies(DernierEclat DernierEclatAssets)

@@ -5,9 +5,25 @@ uniform bool uHasTexture;
 uniform vec2 uTiling;
 uniform bool uAlphaMask;
 uniform float uAlphaCutoff;
+uniform float uOpacity;
+uniform bool uHasOpacityMap;
+uniform sampler2D uOpacityMap;
+
 void alphaTest() {
-    if (uAlphaMask && uHasTexture && texture(uAlbedo,vUV*uTiling).a<uAlphaCutoff)
+    if (!uAlphaMask) return;
+
+    vec2 uv = vUV * uTiling;
+    float opacity = uOpacity;
+
+    if (uHasTexture)
+        opacity *= texture(uAlbedo, uv).a;
+    if (uHasOpacityMap)
+        opacity *= texture(uOpacityMap, uv).r;
+
+    if (opacity < uAlphaCutoff)
         discard;
 }
 
-void main() { alphaTest(); }
+void main() {
+    alphaTest();
+}

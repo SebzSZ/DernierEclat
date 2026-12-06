@@ -51,16 +51,16 @@ namespace {
 
         // CAMBIAR: ruta, escala, orientación e índices según tu FBX.
         // El archivo debe contener al menos dos clips. Idle=0, movimiento=1 son ejemplos.
-        auto model=app.models().load(assets / "models/Irelia/IreliaRigAnimations.fbx");
+        auto model=app.models().load(assets / "models/dragon/SKM_Dragon_animations.fbx");
         for(std::size_t i=0;i<model->animations().size();++i) {
             const auto& clip=model->animations()[i];
             std::cout<<"Clip "<<i<<": "<<clip.id<<" ("<<clip.duration<<" s)\n";
         }
         auto& character=model->instantiate(scene,"Character",shader);
         character.transform().setPosition({-3,0,0});
-        character.transform().setScale(0.01f);
+        character.transform().setScale(0.005f);
         app.addBehavior(character,"AnimatedCharacterController",
-            {{"speed",3.0f},{"idleClip",0.0f},{"moveClip",1.0f},{"yawOffset",180.0f}});
+            {{"speed",3.0f},{"idleClip",3.0f},{"moveClip",2.0f},{"yawOffset",180.0f}});
 
         auto* cube=scene.createObject("MaterialCube");
         cube->transform().setPosition({3,1,0});
@@ -79,6 +79,22 @@ namespace {
         material.setOcclusionStrength(1.0f);
         material.setSpecular(0.6f,64.0f);
         material.setFlipNormalY(false); // true para mapas con convención Y invertida.
+
+        // ==============================
+        // Modelo de Lol Irelia
+        // ==============================
+        auto irelia = app.models().load(assets / "models/lol_irelia/LoL_Irelia.fbx");
+        auto& ireliaModel = irelia->instantiate(scene, "Irelia", shader);
+        ireliaModel.transform().setPosition({0, 0, -5});
+        ireliaModel.transform().setScale(0.01f);
+
+        // ==============================
+        // Modelo de Ruby
+        // ==============================
+        auto ruby = app.models().load(assets / "models/ruby/Ruby.fbx");
+        auto& rubyModel = ruby->instantiate(scene, "Ruby", shader);
+        rubyModel.transform().setPosition({2, 0, -5});
+        rubyModel.transform().setScale(0.01f);
 
         // ==============================
         // Plano del piso

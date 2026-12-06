@@ -1,7 +1,6 @@
 #pragma once
 
 #include <glad/glad.h>
-#include <string>
 
 class ShadowMap {
 public:
@@ -12,7 +11,7 @@ public:
     ~ShadowMap();
     ShadowMap(const ShadowMap&) = delete;
     ShadowMap& operator=(const ShadowMap&) = delete;
-    void resize(int resolution, const std::string& label = "Sombras");
+    void resize(int resolution);
     // Cambia framebuffer y viewport; el llamador prepara después la siguiente pasada.
     void begin() const;
     void bind(unsigned int unit) const;

@@ -32,8 +32,6 @@ GameObject& Model::instantiate(Scene& scene, const std::string& name, std::share
                 const auto& source = materials_.at(part.material);
                 auto& material = draw->addComponent<Material>(shader,source.color,ShadingModel::BlinnPhong);
                 material.setTexture(source.albedo);
-                if (source.albedo && !source.albedo->isMissing() && source.albedo->hasTransparency())
-                    material.setAlphaMode(AlphaMode::Mask);
                 material.setSpecular(source.specular,source.shininess);
                 material.setSpecularColor(source.specularColor);
                 material.setNormalMap(source.normal);
@@ -42,9 +40,13 @@ GameObject& Model::instantiate(Scene& scene, const std::string& name, std::share
                 material.setSpecularMap(source.specularMap);
                 material.setOpacity(source.opacity);
                 material.setOpacityMap(source.opacityMap);
-                if (source.opacity < 1.0f || (source.opacityMap && !source.opacityMap->isMissing())) {
+                // Sin un modo explícito del formato: factor parcial -> Blend;
+                // mapas de cobertura -> Mask. El llamador puede cambiar el modo
+                // mediante Material::setAlphaMode() después de instanciar.
+                if (source.opacity < 1.0f) {
                     material.setAlphaMode(AlphaMode::Blend);
-                } else if (source.albedo && !source.albedo->isMissing() && source.albedo->hasTransparency()) {
+                } else if ((source.opacityMap && !source.opacityMap->isMissing()) ||
+                           (source.albedo && !source.albedo->isMissing() && source.albedo->hasTransparency())) {
                     material.setAlphaMode(AlphaMode::Mask);
                 }
             }
