@@ -11,8 +11,10 @@ struct PointShadowSettings {
     // ==============================
     bool enabled = true;
     float nearPlane = 0.1f;
+    // Tolerancia mínima perpendicular al plano receptor, en unidades mundiales.
     float minimumBias = 0.005f;
-    float slopeBias = 0.01f;
+    // Factor de la huella espacial del texel, ponderado por la inclinación.
+    float texelBias = 0.5f;
 };
 
 class PointLight final : public Component {

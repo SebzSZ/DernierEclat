@@ -10,8 +10,10 @@ struct SpotShadowSettings {
     // ==============================
     bool enabled = true;
     float nearPlane = 0.1f;
-    float minimumBias = 0.00015f;
-    float slopeBias = 0.0008f;
+    // Tolerancia mínima perpendicular al plano receptor, en unidades mundiales.
+    float minimumBias = 0.005f;
+    // Factor de la huella espacial del texel, ponderado por la inclinación.
+    float texelBias = 0.5f;
 };
 
 class SpotLight final : public Component {

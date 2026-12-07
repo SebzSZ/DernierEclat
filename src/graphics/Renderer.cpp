@@ -120,6 +120,8 @@ namespace {
         shader.setInt("uDirectionalEnabled", light ? 1 : 0);
         shader.setInt("uDirectionalShadows", shadowsEnabled ? 1 : 0);
         shader.setMatrix4("uDirectionalSpace", lightSpace);
+        shader.setMatrix4("uDirectionalInverse", glm::inverse(lightSpace));
+        shader.setFloat("uDirectionalWidth", light ? 2.0f * light->shadows.halfExtent : 1.0f);
         shader.setVector3(
             "uDirectionalDirection",
             light ? light->direction() : glm::vec3(0, -1, 0));
@@ -133,8 +135,8 @@ namespace {
             "uDirectionalMinimumBias",
             light ? light->shadows.minimumBias : 0.0f);
         shader.setFloat(
-            "uDirectionalSlopeBias",
-            light ? light->shadows.slopeBias : 0.0f);
+            "uDirectionalTexelBias",
+            light ? light->shadows.texelBias : 0.0f);
     }
 
     void uploadPointLight(
@@ -149,7 +151,7 @@ namespace {
         shader.setFloat(prefix + "range", light.range);
         shader.setInt(prefix + "shadows", light.shadows.enabled ? 1 : 0);
         shader.setFloat(prefix + "minimumBias", light.shadows.minimumBias);
-        shader.setFloat(prefix + "slopeBias", light.shadows.slopeBias);
+        shader.setFloat(prefix + "texelBias", light.shadows.texelBias);
     }
 
     void uploadSpotLight(
@@ -166,9 +168,11 @@ namespace {
         shader.setFloat(prefix + "range", light.range);
         shader.setFloat(prefix + "innerCos", std::cos(glm::radians(light.innerAngle)));
         shader.setFloat(prefix + "outerCos", std::cos(glm::radians(light.outerAngle)));
+        shader.setFloat(prefix + "projectionWidth", 2.0f * std::tan(glm::radians(light.outerAngle)));
+        shader.setMatrix4("uSpotInverse[" + std::to_string(index) + "]", glm::inverse(lightSpace));
         shader.setInt(prefix + "shadows", light.shadows.enabled ? 1 : 0);
         shader.setFloat(prefix + "minimumBias", light.shadows.minimumBias);
-        shader.setFloat(prefix + "slopeBias", light.shadows.slopeBias);
+        shader.setFloat(prefix + "texelBias", light.shadows.texelBias);
 
         shader.setMatrix4(
             "uSpotSpace[" + std::to_string(index) + "]",
@@ -299,7 +303,7 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height)
     // ==============================
     const bool directionalShadow = directional && directional->shadows.enabled;
 
-    const glm::mat4 directionalSpace = directionalShadow ? directional->lightSpaceMatrix() : glm::mat4(1.0f);
+    const glm::mat4 directionalSpace = directionalShadow ? directional->lightSpaceMatrix(lighting_.resolution) : glm::mat4(1.0f);
 
     std::vector<glm::mat4> spotSpaces(spots.size(), glm::mat4(1.0f));
     for (std::size_t i = 0; i < spots.size(); ++i) {
@@ -484,6 +488,7 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height)
                     static_cast<int>(SpotShadowBaseUnit + i));
             }
             shader.setInt("uFiltered", lighting_.filtered ? 1 : 0);
+            shader.setFloat("uFilterRadius", lighting_.filterRadius);
             shader.setFloat("uShadowResolution", static_cast<float>(lighting_.resolution));
 
             uploadDirectionalLight(

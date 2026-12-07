@@ -33,6 +33,7 @@ uniform float uSpecular;
 uniform float uShininess;
 uniform float uAmbient;
 uniform bool uFiltered;
+uniform float uFilterRadius;
 uniform float uShadowResolution;
 uniform bool uHasUV;
 
@@ -43,7 +44,10 @@ uniform vec3 uDirectionalDirection;
 uniform vec3 uDirectionalColor;
 uniform float uDirectionalIntensity;
 uniform float uDirectionalMinimumBias;
-uniform float uDirectionalSlopeBias;
+uniform float uDirectionalTexelBias;
+uniform mat4 uDirectionalInverse;
+uniform float uDirectionalWidth;
+uniform mat4 uSpotInverse[MAX_SPOT_LIGHTS];
 
 uniform bool uAlphaBlend;
 uniform bool uHasOpacityMap;
@@ -57,7 +61,7 @@ struct PointLightData {
     float range;
     bool shadows;
     float minimumBias;
-    float slopeBias;
+    float texelBias;
 };
 
 struct SpotLightData {
@@ -68,9 +72,10 @@ struct SpotLightData {
     float range;
     float innerCos;
     float outerCos;
+    float projectionWidth;
     bool shadows;
     float minimumBias;
-    float slopeBias;
+    float texelBias;
 };
 
 uniform int uPointCount;
@@ -82,8 +87,6 @@ uniform samplerCube uPointMaps[MAX_POINT_LIGHTS];
 uniform sampler2D uSpotMaps[MAX_SPOT_LIGHTS];
 
 vec3 materialSpecular;
-vec2 directionalGradient;
-vec2 spotGradient[MAX_SPOT_LIGHTS];
 vec3 geometricNormal;
 
 float surfaceOpacity(vec2 uv, vec2 dx, vec2 dy) {
@@ -163,26 +166,47 @@ float pointDepth(int index, vec3 direction) {
     }
 }
 
-// Estas funciones devuelven oclusión: 0 sin sombra, 1 completamente sombreado.
-// La comparación usa profundidad proyectada, ortográfica o perspectiva.
-// Gradientes calculados ANTES de discard y de ramas dependientes del fragmento.
-// dz/du y dz/dv sobre el plano del triángulo receptor en el mapa de sombras.
-vec2 receiverGradient(vec4 lightPosition) {
-    float w = lightPosition.w;
-    vec3 projectedPosition =
-        lightPosition.xyz / (abs(w) > 1e-6 ? w : 1e-6) * 0.5 + 0.5;
-    vec3 positionDx = dFdx(projectedPosition);
-    vec3 positionDy = dFdy(projectedPosition);
-    float determinant =
-        positionDx.x * positionDy.y - positionDx.y * positionDy.x;
+// Oclusión: 0 iluminado, 1 sombreado. Tolerancias normales al plano,
+// no desplazamientos radiales/proyectados que divergen a incidencia rasante.
+float receiverBias(float minimumBias, float texelBias, float footprint,
+                   vec3 normal, vec3 towardLight) {
+    return max(minimumBias,
+        texelBias * footprint * (1.0 - abs(dot(normal, towardLight))));
+}
 
-    if (abs(determinant) < 1e-12)
-        return vec2(0);
+vec3 unprojectDepth(mat4 inverseSpace, vec2 uv, float depth) {
+    vec4 p = inverseSpace * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+    return p.xyz / p.w;
+}
 
-    return vec2(
-        positionDy.y * positionDx.z - positionDx.y * positionDy.z,
-        positionDx.x * positionDy.z - positionDy.x * positionDx.z
-    ) / determinant;
+float projectedComparison(mat4 inverseSpace, vec2 uv, float depth,
+                          vec3 normal, vec3 towardLight, float bias) {
+    // El valor de limpieza no contiene un oclusor, incluso si el plano
+    // extrapolado sale del volumen de proyección.
+    if (depth >= 1.0) return 0.0;
+    vec3 blocker = unprojectDepth(inverseSpace, uv, depth);
+    // Dos niveles D24 y margen de operaciones float; no dependen del kernel.
+    vec3 adjacent = unprojectDepth(inverseSpace, uv, min(depth + 2.0 / 16777215.0, 1.0));
+    float numericBias = abs(dot(normal, adjacent - blocker))
+        + 8.0 * 1.1920929e-7 * max(length(blocker), length(vPosition));
+    float separation = dot(normal, blocker - vPosition)
+        * sign(dot(normal, towardLight));
+    return separation > max(bias, numericBias) ? 1.0 : 0.0;
+}
+
+// En una proyección ortográfica la derivada mundial respecto a profundidad
+// es constante. Evita reconstruir el segundo punto para cada muestra PCF.
+float directionalComparison(vec2 uv, float depth, vec3 normal,
+                            float orientation, float receiverLength, float bias) {
+    if (depth >= 1.0) return 0.0;
+    vec3 blocker = unprojectDepth(uDirectionalInverse, uv, depth);
+    float depthStep = min(2.0 / 16777215.0, 1.0 - depth);
+    vec3 delta = uDirectionalInverse[2].xyz * (2.0 * depthStep)
+        / uDirectionalInverse[3].w;
+    float numericBias = abs(dot(normal, delta))
+        + 8.0 * 1.1920929e-7 * max(length(blocker), receiverLength);
+    return dot(normal, blocker - vPosition) * orientation > max(bias, numericBias)
+        ? 1.0 : 0.0;
 }
 
 bool outsideMap(vec2 uv) {
@@ -190,11 +214,54 @@ bool outsideMap(vec2 uv) {
         || any(greaterThanEqual(uv, vec2(1)));
 }
 
-float receiverDepth(vec3 projectedPosition, vec2 sampledUV, vec2 gradient, float bias) {
-    return projectedPosition.z
-        + dot(gradient, sampledUV - projectedPosition.xy)
-        - bias;
+bool outsideShadowSupport(vec2 uv) {
+    if (!uFiltered) return outsideMap(uv);
+    // Dejar extinguir los pesos al cruzar el borde, en vez de cortar el
+    // resultado del filtro cuando el centro abandona [0,1].
+    float margin = uFilterRadius / 1024.0 + 1.0 / uShadowResolution;
+    return any(lessThan(uv, vec2(-margin)))
+        || any(greaterThanEqual(uv, vec2(1.0 + margin)));
 }
+
+// Reconstrucción bilineal (tent) de cada tap, combinada antes de leer el
+// mapa: [1,2,1]/4 por eje. Cada texel compartido se compara una sola vez.
+float filterWeight(float delta, float radius) {
+    return 0.25 * max(1.0-abs(delta-radius),0.0)
+         + 0.50 * max(1.0-abs(delta),0.0)
+         + 0.25 * max(1.0-abs(delta+radius),0.0);
+}
+
+float filteredProjected(int index, vec2 uv, vec3 normal, vec3 towardLight, float bias) {
+    vec2 grid = uv*uShadowResolution - 0.5;
+    float radius = uFilterRadius*uShadowResolution/1024.0;
+    ivec2 first = ivec2(floor(grid-vec2(radius)));
+    ivec2 last = ivec2(floor(grid+vec2(radius)))+ivec2(1);
+    float sum = 0.0;
+    float orientation = sign(dot(normal, towardLight));
+    float receiverLength = length(vPosition);
+    for (int y = first.y; y <= last.y; ++y) {
+        float rowWeight = filterWeight(float(y)-grid.y,radius);
+        if (rowWeight == 0.0) continue;
+        for (int x = first.x; x <= last.x; ++x) {
+            float weight = filterWeight(float(x)-grid.x,radius) * rowWeight;
+            vec2 center = (vec2(x,y)+0.5)/uShadowResolution;
+            if (weight == 0.0 || outsideMap(center)) continue;
+            if (index < 0) {
+                sum += weight * directionalComparison(center,
+                    texture(uDirectionalMap,center).r, normal, orientation, receiverLength, bias);
+            } else {
+                vec3 nearPoint = unprojectDepth(uSpotInverse[index],center,0.0);
+                vec3 sampleLight = normalize(uSpots[index].position-nearPoint);
+                if (dot(normal,towardLight)*dot(normal,sampleLight)>0.0)
+                    sum += weight * projectedComparison(uSpotInverse[index],center,
+                        spotDepth(index,center),normal,sampleLight,bias);
+            }
+        }
+    }
+    // Pasos fuera del mapa aportan luz; no renormalizar el borde.
+    return sum;
+}
+
 
 float projectedShadow(
     sampler2D map,
@@ -202,46 +269,25 @@ float projectedShadow(
     vec3 normal,
     vec3 towardLight,
     float minimumBias,
-    float slopeBias) {
+    float texelBias) {
     if (lightPosition.w <= 0)
         return 0;
 
     vec3 projectedPosition =
         lightPosition.xyz / lightPosition.w * 0.5 + 0.5;
-    if (outsideMap(projectedPosition.xy)
+    if (outsideShadowSupport(projectedPosition.xy)
         || projectedPosition.z < 0
         || projectedPosition.z > 1)
         return 0;
 
     vec2 mapSize = vec2(textureSize(map, 0));
-    float bias = max(
-        minimumBias,
-        slopeBias * (1.0 - abs(dot(normal, towardLight))));
-    int radius = uFiltered ? 1 : 0;
-    float sum = 0;
-
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-            if (abs(x) > radius || abs(y) > radius)
-                continue;
-
-            vec2 uv = projectedPosition.xy + vec2(x, y) / mapSize;
-            if (outsideMap(uv))
-                continue;
-
-            // GL_NEAREST almacena la profundidad en el CENTRO del texel.
-            vec2 texelCenter =
-                (floor(uv * mapSize) + 0.5) / mapSize;
-            sum += receiverDepth(
-                projectedPosition,
-                texelCenter,
-                directionalGradient,
-                bias) > texture(map, texelCenter).r
-                ? 1.0
-                : 0.0;
-        }
-    }
-    return sum / (uFiltered ? 9.0 : 1.0);
+    float bias = receiverBias(minimumBias, texelBias,
+        uDirectionalWidth / mapSize.x, normal, towardLight);
+    if (uFiltered)
+        return filteredProjected(-1, projectedPosition.xy, normal, towardLight, bias);
+    vec2 texelCenter = (floor(projectedPosition.xy*mapSize)+0.5)/mapSize;
+    return projectedComparison(uDirectionalInverse,texelCenter,
+        texture(map,texelCenter).r,normal,towardLight,bias);
 }
 
 float spotShadowForIndex(
@@ -251,40 +297,23 @@ float spotShadowForIndex(
 
     vec3 projectedPosition =
         lightPosition.xyz / lightPosition.w * 0.5 + 0.5;
-    if (outsideMap(projectedPosition.xy)
+    if (outsideShadowSupport(projectedPosition.xy)
         || projectedPosition.z < 0
         || projectedPosition.z > 1)
         return 0;
 
     vec2 mapSize = vec2(uShadowResolution);
     SpotLightData light = uSpots[index];
-    float bias = max(
-        light.minimumBias,
-        light.slopeBias * (1.0 - abs(dot(normal, towardLight))));
-    int radius = uFiltered ? 1 : 0;
-    float sum = 0;
-
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-            if (abs(x) > radius || abs(y) > radius)
-                continue;
-
-            vec2 uv = projectedPosition.xy + vec2(x, y) / mapSize;
-            if (outsideMap(uv))
-                continue;
-
-            vec2 texelCenter =
-                (floor(uv * mapSize) + 0.5) / mapSize;
-            sum += receiverDepth(
-                projectedPosition,
-                texelCenter,
-                spotGradient[index],
-                bias) > spotDepth(index, texelCenter)
-                ? 1.0
-                : 0.0;
-        }
-    }
-    return sum / (uFiltered ? 9.0 : 1.0);
+    float bias = receiverBias(light.minimumBias, light.texelBias,
+        light.projectionWidth * lightPosition.w / mapSize.x, normal, towardLight);
+    if (uFiltered)
+        return filteredProjected(index, projectedPosition.xy, normal, towardLight, bias);
+    vec2 texelCenter = (floor(projectedPosition.xy*mapSize)+0.5)/mapSize;
+    vec3 sampleNear = unprojectDepth(uSpotInverse[index],texelCenter,0.0);
+    vec3 sampleLight = normalize(light.position-sampleNear);
+    if (dot(normal,towardLight)*dot(normal,sampleLight)<=0.0) return 0.0;
+    return projectedComparison(uSpotInverse[index],texelCenter,
+        spotDepth(index,texelCenter),normal,sampleLight,bias);
 }
 
 // Dirección hacia el centro del texel elegido por GL_NEAREST en un cubemap.
@@ -336,6 +365,85 @@ vec3 cubeTexelCenter(vec3 direction, float size) {
 
     return normalize(texelDirection);
 }
+// Coordenadas de una cara explícita. Las caras vecinas se evalúan en una
+// banda común para evitar que elegir el eje dominante cambie el filtro.
+vec2 cubeFaceUV(vec3 d, int face) {
+    if (face == 0) return vec2(-d.z,-d.y) / abs(d.x) * 0.5 + 0.5;
+    if (face == 1) return vec2( d.z,-d.y) / abs(d.x) * 0.5 + 0.5;
+    if (face == 2) return vec2( d.x, d.z) / abs(d.y) * 0.5 + 0.5;
+    if (face == 3) return vec2( d.x,-d.z) / abs(d.y) * 0.5 + 0.5;
+    if (face == 4) return vec2( d.x,-d.y) / abs(d.z) * 0.5 + 0.5;
+    return vec2(-d.x,-d.y) / abs(d.z) * 0.5 + 0.5;
+}
+
+vec3 cubeFaceDirection(vec2 uv, int face) {
+    vec2 c = uv * 2.0 - 1.0;
+    if (face == 0) return vec3(1,-c.y,-c.x);
+    if (face == 1) return vec3(-1,-c.y,c.x);
+    if (face == 2) return vec3(c.x,1,c.y);
+    if (face == 3) return vec3(c.x,-1,-c.y);
+    if (face == 4) return vec3(c.x,-c.y,1);
+    return vec3(-c.x,-c.y,-1);
+}
+
+float radialComparison(int index, vec3 ray, vec3 normal,
+                       float planeDistance, float distanceToLight, float bias) {
+    float normalProjection = dot(normal,ray);
+    float depth = pointDepth(index,ray);
+    if (depth >= 1.0 || planeDistance * normalProjection <= 0.0) return 0.0;
+    float closest = depth * uPoints[index].range;
+    float separation = (planeDistance - closest * normalProjection) * sign(planeDistance);
+    float numericBias = 8.0 * 1.1920929e-7 * max(distanceToLight,closest);
+    return separation > max(bias,numericBias) ? 1.0 : 0.0;
+}
+
+float filteredCubeFace(int index, int face, vec2 uv, vec3 normal,
+                       float planeDistance, float distanceToLight, float bias) {
+    vec2 grid = uv*uShadowResolution - 0.5;
+    float radius = uFilterRadius*uShadowResolution/1024.0;
+    ivec2 first = ivec2(floor(grid-vec2(radius)));
+    ivec2 last = ivec2(floor(grid+vec2(radius)))+ivec2(1);
+    float sum = 0.0;
+    for (int y = first.y; y <= last.y; ++y) {
+        float rowWeight = filterWeight(float(y)-grid.y,radius);
+        if (rowWeight == 0.0) continue;
+        for (int x = first.x; x <= last.x; ++x) {
+            float weight = filterWeight(float(x)-grid.x,radius) * rowWeight;
+            if (weight == 0.0) continue;
+            vec2 center = (vec2(x,y)+0.5)/uShadowResolution;
+            // El centro virtual fuera de cara se remapea a un texel vecino real.
+            // No interpolar R32F ni comparar usando la dirección virtual.
+            vec3 virtualRay = cubeFaceDirection(center,face);
+            // Dentro de la cara ya es un centro real: no repetir selección y ajuste.
+            vec3 ray = outsideMap(center)
+                ? cubeTexelCenter(virtualRay,uShadowResolution)
+                : normalize(virtualRay);
+            sum += weight*radialComparison(index,ray,normal,planeDistance,distanceToLight,bias);
+        }
+    }
+    return sum;
+}
+
+
+float filteredPoint(int index, vec3 direction, vec3 normal,
+                    float planeDistance, float distanceToLight, float bias) {
+    vec3 axes = abs(direction);
+    float major = max(axes.x,max(axes.y,axes.z));
+    // Banda que cubre el soporte del kernel y la reconstrucción bilineal.
+    float band = min(1.0, 2.0 * (uFilterRadius / 1024.0 + 1.0 / uShadowResolution));
+    vec3 weights = max(vec3(0),vec3(1) - (vec3(major)-axes) / (major*band));
+    weights /= weights.x + weights.y + weights.z;
+    float sum = 0.0;
+    for (int axis = 0; axis < 3; ++axis) {
+        if (weights[axis] == 0.0) continue;
+        int face = 2*axis + (direction[axis] >= 0.0 ? 0 : 1);
+        vec2 uv = cubeFaceUV(direction,face);
+        sum += weights[axis]*filteredCubeFace(index,face,uv,
+            normal,planeDistance,distanceToLight,bias);
+    }
+    return sum;
+}
+
 float pointShadowForIndex(
     int index,
     vec3 fromLight,
@@ -345,38 +453,13 @@ float pointShadowForIndex(
     PointLightData light = uPoints[index];
     float size = uShadowResolution;
     vec3 direction = fromLight / distanceToLight;
-    vec3 axis = abs(direction.y) < 0.99 ? vec3(0,1,0) : vec3(1,0,0);
-    vec3 tangent = normalize(cross(direction, axis));
-    vec3 bitangent = cross(direction, tangent);
     float planeDistance = dot(normal, fromLight);
-    float bias = max(
-        light.minimumBias,
-        light.slopeBias * (1.0 - abs(dot(normal, towardLight))));
-    int radius = uFiltered ? 1 : 0;
-    float sum = 0;
-
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-            if (abs(x) > radius || abs(y) > radius)
-                continue;
-
-            vec3 texelDirection = cubeTexelCenter(
-                direction + 2.0 / size
-                    * (float(x) * tangent + float(y) * bitangent),
-                size);
-            float normalProjection = dot(normal, texelDirection);
-            // Intersección rayo/plano: profundidad del mismo receptor en ese texel.
-            float expected = distanceToLight;
-            if (abs(normalProjection) > 1e-5) {
-                float planeDepth = planeDistance / normalProjection;
-                if (planeDepth > 0)
-                    expected = planeDepth;
-            }
-            float closest = pointDepth(index, texelDirection) * light.range;
-            sum += expected - bias > closest ? 1.0 : 0.0;
-        }
-    }
-    return sum / (uFiltered ? 9.0 : 1.0);
+    float bias = receiverBias(light.minimumBias, light.texelBias,
+        2.0 * distanceToLight / size, normal, towardLight);
+    if (uFiltered)
+        return filteredPoint(index,direction,normal,planeDistance,distanceToLight,bias);
+    vec3 ray = cubeTexelCenter(direction,size);
+    return radialComparison(index,ray,normal,planeDistance,distanceToLight,bias);
 }
 // Combina caída por distancia con una transición suave a cero en el alcance.
 float attenuation(float distanceToLight, float range) {
@@ -470,10 +553,6 @@ void main() {
     geometricNormal = dot(face, face) > 1e-20
         ? normalize(face)
         : normalize(vNormal);
-    directionalGradient = receiverGradient(vDirectionalPosition);
-    for (int i = 0; i < MAX_SPOT_LIGHTS; i++) {
-        spotGradient[i] = receiverGradient(vSpotPosition[i]);
-    }
 
     vec3 normal = normalize(vNormal);
     // Las derivadas de posición orientan la cara hacia el lado visible, sin depender
@@ -550,7 +629,7 @@ void main() {
                 geometricNormal,
                 towardLight,
                 uDirectionalMinimumBias,
-                uDirectionalSlopeBias)
+                uDirectionalTexelBias)
             : 0.0;
 
         result += directLight(

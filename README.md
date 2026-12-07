@@ -41,7 +41,8 @@ Al terminar la compilación, iniciar el juego con el ejecutable generado:
 ├── src/               # Implementaciones y comportamientos registrados
 ├── test/
 │   ├── LightScene.cpp   # Registra LightingScene
-│   └── ModelScene.cpp   # Registra ModelScene, cargada al iniciar
+│   ├── ModelScene.cpp   # Modelos, materiales y animación
+│   └── ModelLight.cpp   # Registra ModelLightScene, cargada al iniciar
 ├── CMakeLists.txt
 └── README.md
 ```
