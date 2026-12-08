@@ -3,6 +3,10 @@
 #include "components/MeshRenderer.h"
 #include "graphics/ShaderProgram.h"
 
+const GeometryBounds& MeshRenderer::geometryBounds() const {
+    return model_ ? model_->meshReferenceBounds(node_, meshIndex_) : mesh_->localBounds();
+}
+
 void MeshRenderer::bindSkin(ShaderProgram& shader) const {
     if (!model_ || model_->meshes()[meshIndex_].bones.empty()) {
         shader.setInt("uSkinned", 0);

@@ -1,5 +1,7 @@
 #include <algorithm>
 
+#include "components/Collider.h"
+#include "graphics/Model.h"
 #include "scene/GameObject.h"
 
 // ==============================
@@ -27,10 +29,18 @@ Component& GameObject::addComponent(std::unique_ptr<Component> component) {
     if (!component) throw std::invalid_argument("[GameObject] Componente nulo.");
     if (component->owner_)
         throw std::logic_error("[GameObject] El componente ya tiene propietario");
+    if (dynamic_cast<Collider*>(component.get()) && getComponent<Collider>())
+        throw std::logic_error("[GameObject] Solo se permite un Collider por objeto.");
     Component& result = *component;
     components_.push_back(std::move(component));
     result.owner_ = this;
     return result;
+}
+
+glm::mat4 GameObject::geometryLocalMatrix() const {
+    if (geometryModel_ && !geometryModel_->animations().empty())
+        return geometryModel_->nodes()[geometryNode_].local;
+    return transform_.localMatrix();
 }
 
 // ==============================

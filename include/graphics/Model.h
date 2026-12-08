@@ -38,6 +38,7 @@ struct ModelNode {
     glm::vec3 position{0}, scale{1};
     glm::quat rotation{1,0,0,0};
     std::vector<std::size_t> meshes;
+    std::vector<GeometryBounds> referenceBounds;
 };
 
 struct SkinBone { std::size_t node; glm::mat4 offset{1}; };
@@ -58,6 +59,7 @@ public:
     const std::vector<AnimationClip>& animations() const { return clips_; }
     const std::vector<ModelNode>& nodes() const { return nodes_; }
     const std::vector<ModelMesh>& meshes() const { return meshes_; }
+    const GeometryBounds& meshReferenceBounds(std::size_t node, std::size_t mesh) const;
     GameObject& instantiate(Scene& scene, const std::string& name, std::shared_ptr<ShaderProgram> shader) const;
 private:
     friend class ModelLoader;

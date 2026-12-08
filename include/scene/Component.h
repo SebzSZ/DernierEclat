@@ -1,5 +1,10 @@
 #pragma once
 
+#include <cstdint>
+
+#include "collision/CollisionEvents.h"
+#include "collision/CollisionTypes.h"
+
 class GameObject;
 class Transform;
 class Scene;
@@ -32,6 +37,13 @@ protected:
     virtual void onStart() {}
     // Recibe tiempo en segundos; solo se invoca mientras componente y jerarquía están activos.
     virtual void onUpdate(float deltaTime) { (void)deltaTime; }
+    // other es un GameObject::ID.
+    virtual void onCollision(CollisionPhase phase, std::uint64_t other, const Contact& contact) {
+        (void)phase; (void)other; (void)contact;
+    }
+    virtual void onTrigger(CollisionPhase phase, std::uint64_t other) {
+        (void)phase; (void)other;
+    }
 
 private:
     // ==============================
@@ -40,6 +52,7 @@ private:
     friend class GameObject;
     GameObject* owner_ = nullptr;
     friend class Scene;
+    friend class CollisionSystem;
     bool enabled_ = true;
     bool started_ = false;
 };

@@ -5,6 +5,8 @@
 #include <glm/glm.hpp>
 #include <vector>
 
+#include "collision/CollisionTypes.h"
+
 // ==============================
 // Geometría en CPU
 // ==============================
@@ -43,6 +45,7 @@ public:
     // Centro del AABB de la geometría original, sin deformación por skinning.
     // Sirve para ordenar transparencias aproximadamente, no como bounds animados.
     const glm::vec3& localCenter() const { return localCenter_; }
+    const GeometryBounds& localBounds() const { return bounds_; }
 
 private:
     // ==============================
@@ -54,4 +57,5 @@ private:
     GLsizei indexCount_ = 0;
     bool hasUV_ = true;
     glm::vec3 localCenter_{0.0f};
+    GeometryBounds bounds_{};
 };

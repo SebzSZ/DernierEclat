@@ -4,6 +4,7 @@
 #include "scene/Scene.h"
 #include "components/Animator.h"
 
+Scene::Scene() : collisions_(*this) {}
 Scene::~Scene() {
     // Rompe primero los enlaces de jerarquía para que ningún destructor
     // recorra objetos ya liberados, independientemente de su orden de creación.
@@ -66,31 +67,34 @@ void Scene::flushDestroyed() {
 void Scene::update(float deltaTime) {
     if (updating_) throw std::logic_error("[Scene] La actualizacion no es reentrante");
 
-    // Captura los componentes al inicio: los añadidos durante callbacks no reciben
-    // callbacks hasta la siguiente actualización. Las bajas se liberan al finalizar
-    // normalmente; una excepción restablece updating_ pero no vacía los pendientes.
+    // Una sola instantánea de componentes para actualización y notificaciones.
+    // Los componentes creados durante callbacks empiezan en el próximo frame.
     std::vector<Component*> frame;
     for (const auto& object : objects_)
         for (const auto& component : object->components_) frame.push_back(component.get());
     updating_ = true;
     try {
+        collisions_.beginFrame(frame);
         for (auto* component : frame) {
             if (!component->enabled_ || !component->owner_->isActiveInHierarchy()) continue;
             if (!component->started_) {
                 component->started_ = true;
                 component->onStart();
             }
-            // onStart() puede deshabilitar el componente o solicitar destruir su objeto.
             if (component->enabled_ && component->owner_->isActiveInHierarchy())
                 component->onUpdate(deltaTime);
         }
-        // Segunda fase: una evaluación por instancia, después de los scripts.
+        // Mantener una evaluación de animación por instancia, después de scripts.
         for (auto* component : frame) {
             auto* animator = dynamic_cast<Animator*>(component);
             if (animator && animator->isEnabled() && animator->object().isActiveInHierarchy())
                 animator->advance(deltaTime);
         }
+        // Recopilar volúmenes finales, resolver relaciones y despachar la cola.
+        // updating_ sigue siendo true: no se permite flush ni update recursivo.
+        collisions_.finishFrame();
     } catch (...) {
+        collisions_.abortFrame();
         updating_ = false;
         throw;
     }

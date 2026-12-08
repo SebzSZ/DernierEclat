@@ -3,6 +3,7 @@
 #include <memory>
 #include <vector>
 
+#include "collision/CollisionSystem.h"
 #include "scene/GameObject.h"
 
 class Scene {
@@ -10,10 +11,13 @@ public:
     // ==============================
     // Construcción
     // ==============================
-    Scene() = default;
+    Scene();
     Scene(const Scene&) = delete;
     Scene& operator=(const Scene&) = delete;
     ~Scene();
+
+    CollisionSystem& collisions() { return collisions_; }
+    const CollisionSystem& collisions() const { return collisions_; }
 
     // ==============================
     // Creación y búsqueda de objetos
@@ -37,6 +41,7 @@ private:
     // ==============================
     // Estado interno
     // ==============================
+    CollisionSystem collisions_;
     std::vector<std::unique_ptr<GameObject>> objects_;
     GameObject::ID nextId_ = 1;
     bool updating_ = false;

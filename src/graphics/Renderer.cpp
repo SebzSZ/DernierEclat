@@ -263,6 +263,7 @@ void Renderer::initialize(const std::filesystem::path& assets) {
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
+    collisionDebug_.initialize(assets);
 }
 
 void Renderer::render(Scene& scene, const Camera& camera, int width, int height) {
@@ -526,4 +527,7 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height)
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
     }
+
+    // Pasada final independiente, después de opacos, recortes y transparencias.
+    collisionDebug_.render(scene, view, projection);
 }

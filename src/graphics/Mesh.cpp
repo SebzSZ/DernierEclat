@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstddef>
 #include <cmath>
 #include <limits>
@@ -27,6 +28,18 @@ Mesh::Mesh(MeshData data) {
         maximum = glm::max(maximum, data.vertices[index].position);
     }
     localCenter_ = minimum + (maximum - minimum) * 0.5f;
+    bounds_.box = {minimum, maximum};
+    bounds_.sphere.center = localCenter_;
+    double radiusSquared = 0.0;
+    for (auto index : data.indices) {
+        const auto delta = glm::dvec3(data.vertices[index].position) - glm::dvec3(localCenter_);
+        radiusSquared = std::max(radiusSquared, glm::dot(delta, delta));
+    }
+    const double radius = std::sqrt(radiusSquared);
+    bounds_.sphere.radius = static_cast<float>(radius);
+    if (static_cast<double>(bounds_.sphere.radius) < radius)
+        bounds_.sphere.radius = std::nextafter(bounds_.sphere.radius, std::numeric_limits<float>::infinity());
+
 
     // Construye tangentes para primitivas y modelos con la misma convención UV.
     std::vector<glm::vec3> tan(data.vertices.size(),glm::vec3(0));

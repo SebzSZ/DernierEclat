@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <memory>
 
+#include "graphics/CollisionDebugRenderer.h"
 #include "graphics/LightingSettings.h"
 #include "graphics/ShaderProgram.h"
 #include "graphics/ShadowCubeMap.h"
@@ -29,11 +30,14 @@ public:
     void initialize(const std::filesystem::path& assets);
     void render(Scene& scene, const Camera& camera, int width, int height);
     LightingSettings& lightingSettings() { return lighting_; }
+    void toggleCollisionDebug() { collisionDebug_.setEnabled(!collisionDebug_.isEnabled()); }
+    bool collisionDebugEnabled() const { return collisionDebug_.isEnabled(); }
 
 private:
     // ==============================
     // Configuración y recursos de sombras
     // ==============================
+    CollisionDebugRenderer collisionDebug_;
     LightingSettings lighting_;
     std::unique_ptr<ShaderProgram> depthShader_;
     std::unique_ptr<ShaderProgram> pointDepthShader_;

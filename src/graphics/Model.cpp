@@ -1,8 +1,19 @@
+#include <algorithm>
+#include <stdexcept>
+
 #include "graphics/Model.h"
 #include "components/Animator.h"
 #include "components/Material.h"
 #include "components/MeshRenderer.h"
 #include "scene/Scene.h"
+
+const GeometryBounds& Model::meshReferenceBounds(std::size_t nodeIndex, std::size_t meshIndex) const {
+    const auto& node = nodes_.at(nodeIndex);
+    const auto found = std::find(node.meshes.begin(), node.meshes.end(), meshIndex);
+    if (found == node.meshes.end())
+        throw std::out_of_range("[Model] La malla no pertenece al nodo.");
+    return node.referenceBounds.at(static_cast<std::size_t>(found - node.meshes.begin()));
+}
 
 GameObject& Model::instantiate(Scene& scene, const std::string& name, std::shared_ptr<ShaderProgram> shader) const {
     if (!shader) throw std::invalid_argument("[Model] Falta shader.");
@@ -18,6 +29,8 @@ GameObject& Model::instantiate(Scene& scene, const std::string& name, std::share
             auto* obj = scene.createObject(node.name);
             obj->setParent(node.parent < 0 ? root : objects.at(static_cast<std::size_t>(node.parent)));
             obj->transform().setLocalMatrix(node.local);
+            obj->geometryModel_ = self;
+            obj->geometryNode_ = i;
             objects.push_back(obj);
             ids.push_back(obj->id());
             pose->global[i] = node.parent < 0 ? node.local :

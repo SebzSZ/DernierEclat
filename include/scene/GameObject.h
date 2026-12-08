@@ -12,6 +12,7 @@
 #include "scene/Transform.h"
 
 class Scene;
+class Model;
 
 class GameObject {
 public:
@@ -31,6 +32,7 @@ public:
     Transform& transform() { return transform_; }
     const Transform& transform() const { return transform_; }
     GameObject* parent() const { return parent_; }
+    glm::mat4 geometryLocalMatrix() const;
 
     // ==============================
     // Jerarquía y estado
@@ -75,6 +77,9 @@ private:
     // Estado interno
     // ==============================
     friend class Scene;
+    friend class Model;
+    std::shared_ptr<const Model> geometryModel_;
+    std::size_t geometryNode_ = 0;
     void detachForDestruction() {
         parent_ = nullptr;
         transform_.parent_ = nullptr;

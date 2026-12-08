@@ -3,6 +3,7 @@
 #include <cmath>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -39,6 +40,50 @@ namespace {
 
     void warn(const std::string& message) {
         std::cerr << "[Model] " << message << '\n';
+    }
+
+    GeometryBounds skinReferenceBounds(const MeshData& data, const ModelMesh& part,
+                                       const glm::mat4& meshGlobal,
+                                       const std::vector<glm::mat4>& globals) {
+        // Misma paleta de bindSkin, evaluada una sola vez con los nodos originales.
+        if (std::abs(glm::determinant(meshGlobal)) < 1e-12f)
+            throw std::runtime_error("[Model] Nodo de malla singular en la referencia de skinning.");
+        const auto inverseNode = glm::inverse(meshGlobal);
+        std::vector<glm::mat4> palette;
+        palette.reserve(part.bones.size());
+        for (const auto& bone : part.bones)
+            palette.push_back(inverseNode * globals.at(bone.node) * bone.offset);
+        const auto position = [&](std::uint32_t index) {
+            const auto& vertex = data.vertices.at(index);
+            const auto& weights = vertex.boneWeights;
+            if (glm::dot(weights, glm::vec4(1.0f)) < 0.00001f) return vertex.position;
+            const auto& ids = vertex.boneIds;
+            const auto skin = palette.at(static_cast<std::size_t>(ids.x)) * weights.x +
+                              palette.at(static_cast<std::size_t>(ids.y)) * weights.y +
+                              palette.at(static_cast<std::size_t>(ids.z)) * weights.z +
+                              palette.at(static_cast<std::size_t>(ids.w)) * weights.w;
+            return glm::vec3(skin * glm::vec4(vertex.position, 1.0f));
+        };
+        if (data.indices.empty())
+            throw std::runtime_error("[Model] Referencia sin triangulos.");
+        GeometryBounds result;
+        result.box.min = result.box.max = position(data.indices.front());
+        for (auto index : data.indices) {
+            const auto p = position(index);
+            result.box.min = glm::min(result.box.min, p);
+            result.box.max = glm::max(result.box.max, p);
+        }
+        result.sphere.center = glm::vec3((glm::dvec3(result.box.min) + glm::dvec3(result.box.max)) * 0.5);
+        double radiusSquared = 0.0;
+        for (auto index : data.indices) {
+            const auto delta = glm::dvec3(position(index)) - glm::dvec3(result.sphere.center);
+            radiusSquared = std::max(radiusSquared, glm::dot(delta, delta));
+        }
+        const double radius = std::sqrt(radiusSquared);
+        result.sphere.radius = static_cast<float>(radius);
+        if (static_cast<double>(result.sphere.radius) < radius)
+            result.sphere.radius = std::nextafter(result.sphere.radius, std::numeric_limits<float>::infinity());
+        return result;
     }
 
     template<class T>
@@ -89,6 +134,13 @@ std::shared_ptr<const Model> ModelLoader::load(const std::filesystem::path& path
         for (unsigned i=0;i<src->mNumChildren;++i) visit(src->mChildren[i],static_cast<int>(index));
     };
     visit(source->mRootNode,-1);
+    std::vector<glm::mat4> referenceGlobal(model->nodes_.size());
+    for (std::size_t i = 0; i < model->nodes_.size(); ++i) {
+        auto& node = model->nodes_[i];
+        referenceGlobal[i] = node.parent < 0 ? node.local :
+            referenceGlobal[static_cast<std::size_t>(node.parent)] * node.local;
+        node.referenceBounds.resize(node.meshes.size());
+    }
     auto resolve=[&](const char* name) -> std::size_t {
         auto found=names.find(name);
         if (found==names.end() || found->second.size()!=1)
@@ -227,7 +279,21 @@ std::shared_ptr<const Model> ModelLoader::load(const std::filesystem::path& path
                 data.vertices[j].boneWeights[static_cast<int>(k)]=list[k].second/sum;
             }
         }
+        if (!part.bones.empty()) {
+            for (std::size_t n = 0; n < model->nodes_.size(); ++n) {
+                auto& node = model->nodes_[n];
+                for (std::size_t slot = 0; slot < node.meshes.size(); ++slot)
+                    if (node.meshes[slot] == i)
+                        node.referenceBounds[slot] = skinReferenceBounds(data, part, referenceGlobal[n], referenceGlobal);
+            }
+        }
         part.mesh = std::make_shared<Mesh>(std::move(data));
+        if (part.bones.empty()) {
+            for (auto& node : model->nodes_)
+                for (std::size_t slot = 0; slot < node.meshes.size(); ++slot)
+                    if (node.meshes[slot] == i)
+                        node.referenceBounds[slot] = part.mesh->localBounds();
+        }
         model->meshes_.push_back(std::move(part));
     }
     if (model->meshes_.empty()) throw std::runtime_error("[Model] Archivo sin mallas.");

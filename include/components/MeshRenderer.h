@@ -21,6 +21,7 @@ public:
             throw std::invalid_argument("[MeshRenderer] Se requiere una malla.");
     }
     const Mesh& mesh() const { return *mesh_; }
+    const GeometryBounds& geometryBounds() const;
 
     // Excluye de las pasadas de sombras, pero permite recibirlas con un material iluminado.
     void setCastsShadow(bool value) { castsShadow_ = value; }

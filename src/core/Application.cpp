@@ -100,6 +100,8 @@ void Application::run() {
             window_.close();
         if (window_.shouldClose())
             break;
+        if (input_->isKeyPressed(GLFW_KEY_F12))
+            renderer_.toggleCollisionDebug();
 
         // Sin píxeles se omiten actualización y renderizado. La espera evita un bucle
         // ocupado y reiniciar el reloj impide acumular esta pausa en el siguiente paso.

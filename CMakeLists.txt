@@ -75,6 +75,11 @@ file(GLOB CUSTOM_SCENE_SOURCES CONFIGURE_DEPENDS
 )
 
 add_executable(DernierEclat
+    src/collision/CollisionQueries.cpp
+    src/collision/CollisionGeometry.cpp
+    src/collision/CollisionSystem.cpp
+    src/collision/CollisionMovement.cpp
+    src/components/Collider.cpp
     src/components/Animator.cpp
     src/components/MeshRenderer.cpp
     src/graphics/Model.cpp
@@ -89,6 +94,7 @@ add_executable(DernierEclat
     src/core/Input.cpp
     src/core/Paths.cpp
     src/core/Window.cpp
+    src/graphics/CollisionDebugRenderer.cpp
     src/graphics/Mesh.cpp
     src/graphics/Primitives.cpp
     src/graphics/Renderer.cpp
