@@ -4,6 +4,7 @@
 #include <string>
 
 #include "ui/CanvasRenderer.h"
+#include "audio/AudioSystem.h"
 #include "core/Input.h"
 #include "core/Window.h"
 #include "graphics/Renderer.h"
@@ -32,6 +33,7 @@ public:
     TextureLoader& textures() { return textures_; }
     ModelLoader& models() { return models_; }
     Scene& scene() { return *scene_; }
+    AudioSystem& audio() { return audio_; }
     UI::FontLoader& fonts() { return fonts_; }
     // Solicitudes diferidas: la primera transición del fotograma prevalece.
     void changeScene(const std::string& name);
@@ -52,6 +54,7 @@ private:
     TextureLoader textures_;
     ModelLoader models_{textures_};
     UI::FontLoader fonts_;
+    AudioSystem audio_; // debe sobrevivir a Scene y sus AudioSources
     std::unique_ptr<Scene> scene_ = std::make_unique<Scene>();
     Renderer renderer_;
     UI::CanvasRenderer canvasRenderer_;

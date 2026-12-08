@@ -3,6 +3,7 @@
 
 #include "scene/Scene.h"
 #include "components/Animator.h"
+#include "components/AudioSource.h"
 
 Scene::Scene() : collisions_(*this) {}
 Scene::~Scene() {
@@ -100,4 +101,14 @@ void Scene::update(float deltaTime) {
     }
     updating_ = false;
     flushDestroyed();
+}
+
+
+// Incluye componentes/objetos desactivados: también deben recibir stop().
+// Se ejecuta después de update(), nunca mientras se despachan callbacks.
+void Scene::synchronizeAudio(bool hasListener) {
+    for (const auto& object : objects_)
+        for (const auto& component : object->components_)
+            if (auto* source=dynamic_cast<AudioSource*>(component.get()))
+                source->synchronize(hasListener);
 }

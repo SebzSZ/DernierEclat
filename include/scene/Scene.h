@@ -45,6 +45,9 @@ private:
     // ==============================
     // Estado interno
     // ==============================
+    friend class AudioSystem;
+    void synchronizeAudio(bool hasListener);
+
     UI::Canvas canvas_; // vive hasta después de destruir los componentes
     CollisionSystem collisions_;
     std::vector<std::unique_ptr<GameObject>> objects_;

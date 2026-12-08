@@ -63,6 +63,7 @@ Application::Application() : window_(1920, 1080, "Dernier Éclat", true) {
 
     // El sistema de entrada necesita el identificador de la ventana de GLFW
     input_ = std::make_unique<Input>(window_.getHandle());
+    audio_.initialize();
 }
 
 // La cámara se identifica por ID para resolverla de nuevo tras actualizar la escena.
@@ -150,6 +151,9 @@ void Application::run() {
         auto* camera = cameraObject ? cameraObject->getComponent<Camera>() : nullptr;
         if (camera_ && (!camera || !camera->isEnabled() || !cameraObject->isActiveInHierarchy()))
             throw std::logic_error("[Application] No hay una cámara activa disponible.");
+
+        // Cámara y fuentes usan las transformaciones finales de este fotograma.
+        audio_.update(*scene_, camera);
 
         const int width = window_.getBufferWidth(), height = window_.getBufferHeight();
         glViewport(0, 0, width, height);

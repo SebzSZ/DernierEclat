@@ -6,23 +6,6 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 
 # ==============================
-# Dependencia FreeType
-# ==============================
-set(FT_DISABLE_ZLIB ON CACHE BOOL "" FORCE)
-set(FT_DISABLE_BZIP2 ON CACHE BOOL "" FORCE)
-set(FT_DISABLE_PNG ON CACHE BOOL "" FORCE)
-set(FT_DISABLE_HARFBUZZ ON CACHE BOOL "" FORCE)
-set(FT_DISABLE_BROTLI ON CACHE BOOL "" FORCE)
-if(POLICY CMP0135)
-    cmake_policy(SET CMP0135 NEW)
-endif()
-FetchContent_Declare(freetype
-    URL "${CMAKE_CURRENT_SOURCE_DIR}/third_party/freetype-2.13.3.tar.gz"
-    URL_HASH SHA256=bc5c898e4756d373e0d991bab053036c5eb2aa7c0d5c67e8662ddc6da40c4103
-)
-FetchContent_MakeAvailable(freetype)
-
-# ==============================
 # Dependencia GLFW
 # ==============================
 FetchContent_Declare(
@@ -79,6 +62,36 @@ if(MINGW)
     )
 endif()
 
+# FreeType 2.13.3, compilado con el mismo toolchain (sin DLL de CGA).
+set(FT_DISABLE_ZLIB ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_BZIP2 ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_PNG ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_HARFBUZZ ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_BROTLI ON CACHE BOOL "" FORCE)
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
+FetchContent_Declare(freetype
+    URL "${CMAKE_CURRENT_SOURCE_DIR}/third_party/freetype-2.13.3.tar.gz"
+    URL_HASH SHA256=bc5c898e4756d373e0d991bab053036c5eb2aa7c0d5c67e8662ddc6da40c4103
+)
+FetchContent_MakeAvailable(freetype)
+
+# OpenAL Soft compartido; conserva las bibliotecas estáticas existentes.
+set(LIBTYPE SHARED CACHE STRING "OpenAL Soft library type" FORCE)
+set(ALSOFT_UTILS OFF CACHE BOOL "" FORCE)
+set(ALSOFT_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(ALSOFT_INSTALL OFF CACHE BOOL "" FORCE)
+set(ALSOFT_EAX OFF CACHE BOOL "" FORCE)
+set(ALSOFT_BUILD_ROUTER OFF CACHE BOOL "" FORCE)
+set(ALSOFT_BUILD_IMPORT_LIB OFF CACHE BOOL "" FORCE)
+set(ALSOFT_UPDATE_BUILD_VERSION OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(openal_soft
+    URL "${CMAKE_CURRENT_SOURCE_DIR}/third_party/openal-soft-1.23.1.tar.gz"
+    URL_HASH SHA256=dfddf3a1f61059853c625b7bb03de8433b455f2f79f89548cbcbd5edca3d4a4a
+)
+FetchContent_MakeAvailable(openal_soft)
+
 # ==============================
 # Configuración de la aplicación
 # ==============================
@@ -96,6 +109,9 @@ add_executable(DernierEclat
     src/collision/CollisionGeometry.cpp
     src/collision/CollisionSystem.cpp
     src/collision/CollisionMovement.cpp
+    src/audio/AudioClip.cpp
+    src/audio/AudioSystem.cpp
+    src/components/AudioSource.cpp
     src/components/Collider.cpp
     src/components/Animator.cpp
     src/components/MeshRenderer.cpp
@@ -135,7 +151,6 @@ add_executable(DernierEclat
     src/scene/Scene.cpp
     src/scene/SceneRegistry.cpp
     src/scene/Transform.cpp
-    src/game/CanvasDebugControls.cpp # Debug, quitar despues
     ${BEHAVIOR_SOURCES}
     ${CUSTOM_SCENE_SOURCES}
 )
@@ -144,14 +159,9 @@ add_executable(DernierEclat
 # Enlaces y opciones de compilación
 # ==============================
 target_include_directories(DernierEclat PRIVATE include include/stb)
-target_link_libraries(DernierEclat PRIVATE glfw glm::glm assimp freetype)
+target_link_libraries(DernierEclat PRIVATE glfw glm::glm assimp freetype OpenAL::OpenAL)
 target_compile_features(DernierEclat PRIVATE cxx_std_17)
-# target_compile_definitions(DernierEclat PRIVATE GLFW_INCLUDE_NONE GLM_ENABLE_EXPERIMENTAL)
-target_compile_definitions(DernierEclat PRIVATE
-    GLFW_INCLUDE_NONE
-    GLM_ENABLE_EXPERIMENTAL
-    DERNIER_CANVAS_DEBUG_CONTROLS
-)
+target_compile_definitions(DernierEclat PRIVATE GLFW_INCLUDE_NONE GLM_ENABLE_EXPERIMENTAL)
 target_compile_options(DernierEclat PRIVATE
     "$<$<CXX_COMPILER_ID:MSVC>:/utf-8;/W4>"
     "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall;-Wextra;-Wpedantic>"
@@ -172,3 +182,22 @@ add_custom_target(DernierEclatAssets
     VERBATIM
 )
 add_dependencies(DernierEclat DernierEclatAssets)
+
+# Controles temporales: OFF elimina tanto el componente como la leyenda.
+option(DERNIER_CANVAS_DEBUG_CONTROLS "Controles provisionales de Canvas" ON)
+if(DERNIER_CANVAS_DEBUG_CONTROLS)
+    target_sources(DernierEclat PRIVATE src/game/CanvasDebugControls.cpp)
+    target_compile_definitions(DernierEclat PRIVATE DERNIER_CANVAS_DEBUG_CONTROLS)
+endif()
+
+
+# Copia OpenAL32.dll junto al ejecutable también al reconstruir solo la DLL.
+if(WIN32)
+    add_custom_target(DernierEclatAudioRuntime
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "$<TARGET_FILE:OpenAL>" "$<TARGET_FILE_DIR:DernierEclat>"
+        DEPENDS OpenAL
+        VERBATIM
+    )
+    add_dependencies(DernierEclat DernierEclatAudioRuntime)
+endif()
