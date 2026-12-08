@@ -11,6 +11,7 @@
 #include "components/Material.h"
 #include "components/MeshRenderer.h"
 #include "graphics/Renderer.h"
+#include "graphics/TerrainSurface.h"
 #include "scene/Scene.h"
 
 namespace {
@@ -18,7 +19,9 @@ namespace {
     constexpr unsigned int DirectionalShadowUnit = ReservedOpacityUnit + 1;
     constexpr unsigned int SpotShadowBaseUnit = DirectionalShadowUnit + 1;
     constexpr unsigned int PointShadowBaseUnit = SpotShadowBaseUnit + LightingSettings::MaxSpotLights;
-    constexpr unsigned int TextureUnitCount = PointShadowBaseUnit + LightingSettings::MaxPointLights;
+    constexpr unsigned int TerrainBlendUnit = PointShadowBaseUnit + LightingSettings::MaxPointLights;
+    constexpr unsigned int TextureUnitCount = TerrainBlendUnit + 1;
+    static_assert(TextureUnitCount <= 16, "Terreno y sombras deben caber en OpenGL 3.3.");
 
     // ==============================
     // Selección de luces, emisores de sombras y limpieza del estado
@@ -43,6 +46,16 @@ namespace {
     }
 
     void bindSurface(const Material& material, ShaderProgram& shader, bool hasUV) {
+        if (material.terrainSurface()) {
+            if (!hasUV) throw std::logic_error("[Terrain] Se requieren UV de superficie 0..1.");
+            shader.setVector2("uTiling", material.tiling());
+            shader.setInt("uAlphaMask", material.alphaMode() == AlphaMode::Mask ? 1 : 0);
+            shader.setInt("uAlphaBlend", material.alphaMode() == AlphaMode::Blend ? 1 : 0);
+            shader.setFloat("uAlphaCutoff", material.alphaCutoff());
+            shader.setFloat("uOpacity", material.opacity());
+            material.terrainSurface()->bind(shader, TerrainBlendUnit);
+            return;
+        }
         shader.setInt("uAlbedo",0);
         shader.setVector2("uTiling",material.tiling());
         shader.setInt("uAlphaMask",material.alphaMode()==AlphaMode::Mask?1:0);
@@ -72,7 +85,7 @@ namespace {
     }
     // Proyectar sombras depende de castsShadow(), no del modelo de iluminación.
     // Exige Material habilitado y excluye Blend, también para objetos unlit.
-    void drawCasters(Scene& scene, ShaderProgram& shader) {
+    void drawCasters(Scene& scene, ShaderProgram& standardShader, ShaderProgram& terrainShader) {
         for (const auto& entry : scene.objects()) {
             if (!entry->isActiveInHierarchy()) continue;
 
@@ -81,6 +94,8 @@ namespace {
             if (!mesh || !mesh->isEnabled() || !mesh->castsShadow() || !material || !material->isEnabled() || material->alphaMode() == AlphaMode::Blend)
                 continue;
 
+            auto& shader = material->terrainSurface() ? terrainShader : standardShader;
+            shader.use();
             shader.setMatrix4("uModel", entry->transform().worldMatrix());
             bindSurface(*material, shader, mesh->mesh().hasUV());
             mesh->bindSkin(shader);
@@ -104,6 +119,8 @@ namespace {
                 glActiveTexture(GL_TEXTURE0 + unit);
                 glBindTexture(GL_TEXTURE_2D, 0);
                 glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
+                glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+                glBindSampler(unit, 0);
             }
 
             glActiveTexture(GL_TEXTURE0);
@@ -238,6 +255,11 @@ void Renderer::initialize(const std::filesystem::path& assets) {
         assets / "shaders/point_shadow.vert",
         assets / "shaders/point_shadow.frag");
 
+    terrainDepthShader_ = std::make_unique<ShaderProgram>(
+        assets / "shaders/shadow.vert", assets / "shaders/shadow.frag", ShaderVariant::Terrain);
+    terrainPointDepthShader_ = std::make_unique<ShaderProgram>(
+        assets / "shaders/point_shadow.vert", assets / "shaders/point_shadow.frag", ShaderVariant::Terrain);
+
     // Mantiene mapas válidos cuando una sombra está desactivada. El valor 1 representa
     // la profundidad máxima; cada sampler conserva su unidad y su tipo de textura.
     const float clearDepth = 1.0f;
@@ -296,6 +318,8 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height,
         glActiveTexture(GL_TEXTURE0 + unit);
         glBindTexture(GL_TEXTURE_2D, 0);
         glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+        glBindSampler(unit, 0);
     }
     glActiveTexture(GL_TEXTURE0);
 
@@ -320,7 +344,9 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height,
             map.begin();
             depthShader_->use();
             depthShader_->setMatrix4("uLightSpace", matrix);
-            drawCasters(scene, *depthShader_);
+            terrainDepthShader_->use();
+            terrainDepthShader_->setMatrix4("uLightSpace", matrix);
+            drawCasters(scene, *depthShader_, *terrainDepthShader_);
         };
 
     if (directionalShadow) {
@@ -352,8 +378,13 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height,
         // distancia radial normalizada para el muestreo posterior.
         for (unsigned int face = 0; face < 6; ++face) {
             pointMaps_[i].beginFace(face);
+            pointDepthShader_->use();
             pointDepthShader_->setMatrix4("uLightSpace", matrices[face]);
-            drawCasters(scene, *pointDepthShader_);
+            terrainPointDepthShader_->use();
+            terrainPointDepthShader_->setVector3("uLightPosition", light->position());
+            terrainPointDepthShader_->setFloat("uRange", light->range);
+            terrainPointDepthShader_->setMatrix4("uLightSpace", matrices[face]);
+            drawCasters(scene, *pointDepthShader_, *terrainPointDepthShader_);
         }
     }
 
@@ -361,7 +392,8 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height,
     // Vinculación de mapas para iluminación
     // ==============================
     // Convención: 0..4 = albedo y mapas de detalle, 5 = opacidad, 6 = sombra direccional,
-    // después los mapas spotlight y, finalmente, los mapas puntuales.
+    // 7..10 = spotlight, 11..14 = puntuales. Terrain usa arreglos en 0..5
+    // y blend map en 15; las unidades de sombras no cambian.
     if (directionalShadow) {
         directionalMaps_[0].bind(DirectionalShadowUnit);
     } else {
@@ -428,6 +460,10 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height,
         if (!material)
             throw std::logic_error("[Renderer] Falta Material en " + object.name());
         if (!material->isEnabled()) continue;
+        const bool terrain = static_cast<bool>(material->terrainSurface());
+        if (terrain != (material->shader().variant() == ShaderVariant::Terrain) ||
+            (terrain && material->shading() != ShadingModel::BlinnPhong))
+            throw std::logic_error("[Terrain] Material requiere variante Terrain y BlinnPhong.");
 
         DrawItem item{
             &object,
@@ -475,7 +511,7 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height,
             shader.setFloat("uSpecular", material->specular());
             shader.setFloat("uShininess", material->shininess());
 
-            bindDetailMaps(*material, shader);
+            if (!material->terrainSurface()) bindDetailMaps(*material, shader);
             shader.setInt("uDirectionalMap", DirectionalShadowUnit);
 
             for (unsigned i = 0; i < LightingSettings::MaxPointLights; ++i) {

@@ -43,7 +43,7 @@ namespace {
 // ==============================
 // Construcción y liberación del programa
 // ==============================
-GLuint ShaderProgram::compile(GLenum stage, const std::filesystem::path& path) {
+GLuint ShaderProgram::compile(GLenum stage, const std::filesystem::path& path, ShaderVariant variant) {
     std::ifstream file(path);
     if (!file) throw std::runtime_error("[Shader] No se pudo abrir: " + path.u8string());
     std::ostringstream buffer;
@@ -63,7 +63,19 @@ GLuint ShaderProgram::compile(GLenum stage, const std::filesystem::path& path) {
         "#define MAX_SKIN_BONES " +
         std::to_string(MaxSkinBones) + "\n";
 
-    source.insert(versionEnd + 1, defines);
+    std::string preamble = defines;
+    if (variant == ShaderVariant::Terrain) {
+        preamble += "#define TERRAIN_SURFACE 1\n";
+        if (stage == GL_FRAGMENT_SHADER) {
+            const auto shared = path.parent_path() / "terrain_surface.glsl";
+            std::ifstream surface(shared);
+            if (!surface) throw std::runtime_error("[Shader] No se pudo abrir: " + shared.u8string());
+            std::ostringstream text;
+            text << surface.rdbuf();
+            preamble += text.str() + "\n";
+        }
+    }
+    source.insert(versionEnd + 1, preamble);
     const char* text = source.c_str();
     const GLuint shader = glCreateShader(stage);
     if (!shader) throw std::runtime_error("[Shader] No se pudo crear: " + path.u8string());
@@ -80,12 +92,13 @@ GLuint ShaderProgram::compile(GLenum stage, const std::filesystem::path& path) {
     return shader;
 }
 
-ShaderProgram::ShaderProgram(const std::filesystem::path& vertexFile, const std::filesystem::path& fragmentFile) {
+ShaderProgram::ShaderProgram(const std::filesystem::path& vertexFile, const std::filesystem::path& fragmentFile, ShaderVariant variant)
+    : variant_(variant) {
     GLuint vertex = 0;
     GLuint fragment = 0;
     try {
-        vertex = compile(GL_VERTEX_SHADER, vertexFile);
-        fragment = compile(GL_FRAGMENT_SHADER, fragmentFile);
+        vertex = compile(GL_VERTEX_SHADER, vertexFile, variant);
+        fragment = compile(GL_FRAGMENT_SHADER, fragmentFile, variant);
         program_ = glCreateProgram();
         if (!program_) throw std::runtime_error("[Shader] No se pudo crear el programa.");
         glAttachShader(program_, vertex);

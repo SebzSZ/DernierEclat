@@ -8,6 +8,8 @@
 #include "graphics/ShaderProgram.h"
 #include "scene/Component.h"
 
+class TerrainSurface;
+
 enum class AlphaMode { Opaque, Mask, Blend };
 
 enum class ShadingModel { Unlit, BlinnPhong };
@@ -77,7 +79,11 @@ public:
     void setOpacity(float value) { opacity_ = value; }
     float opacity() const { return opacity_; }
 
+    void setTerrainSurface(std::shared_ptr<TerrainSurface> value) { terrain_ = std::move(value); }
+    const auto& terrainSurface() const { return terrain_; }
+
 private:
+    std::shared_ptr<TerrainSurface> terrain_;
     AlphaMode alphaMode_ = AlphaMode::Opaque;
     float alphaCutoff_ = 0.5f;
     float opacity_ = 1.0f;

@@ -7,12 +7,14 @@
 #include <vector>
 #include <unordered_map>
 
+enum class ShaderVariant { Standard, Terrain };
+
 class ShaderProgram {
 public:
     // ==============================
     // Compilación y liberación
     // ==============================
-    ShaderProgram(const std::filesystem::path& vertexFile, const std::filesystem::path& fragmentFile);
+    ShaderProgram(const std::filesystem::path& vertexFile, const std::filesystem::path& fragmentFile, ShaderVariant variant = ShaderVariant::Standard);
     ShaderProgram(const ShaderProgram&) = delete;
     ShaderProgram& operator=(const ShaderProgram&) = delete;
     ~ShaderProgram();
@@ -21,6 +23,7 @@ public:
     // Uso y parámetros del programa
     // ==============================
     void use() const;
+    ShaderVariant variant() const { return variant_; }
     // Requieren activar previamente este programa con use().
     // Los uniforms sin ubicación válida se ignoran.
     void setMatrix4(const std::string& name, const glm::mat4& value);
@@ -35,9 +38,10 @@ private:
     // ==============================
     // Estado y carga de shaders
     // ==============================
+    ShaderVariant variant_ = ShaderVariant::Standard;
     GLuint program_ = 0;
     GLuint bonesBuffer_ = 0;
     std::unordered_map<std::string, GLint> uniforms_;
     GLint uniformLocation(const std::string& name);
-    static GLuint compile(GLenum stage, const std::filesystem::path& path);
+    static GLuint compile(GLenum stage, const std::filesystem::path& path, ShaderVariant variant);
 };

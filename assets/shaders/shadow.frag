@@ -1,17 +1,24 @@
 #version 330 core
 in vec2 vUV;
+#ifndef TERRAIN_SURFACE
 uniform sampler2D uAlbedo;
+#endif
 uniform bool uHasTexture;
 uniform vec2 uTiling;
 uniform bool uAlphaMask;
 uniform float uAlphaCutoff;
 uniform float uOpacity;
 uniform bool uHasOpacityMap;
+#ifndef TERRAIN_SURFACE
 uniform sampler2D uOpacityMap;
+#endif
 
 void alphaTest() {
     if (!uAlphaMask) return;
 
+#ifdef TERRAIN_SURFACE
+    float opacity = uOpacity * terrainOpacity(vUV, dFdx(vUV), dFdy(vUV), uTiling);
+#else
     vec2 uv = vUV * uTiling;
     float opacity = uOpacity;
 
@@ -20,6 +27,7 @@ void alphaTest() {
     if (uHasOpacityMap)
         opacity *= texture(uOpacityMap, uv).r;
 
+#endif
     if (opacity < uAlphaCutoff)
         discard;
 }

@@ -9,10 +9,18 @@ in vec4 vTangent;
 
 out vec4 fragmentColor;
 
+#ifndef TERRAIN_SURFACE
 uniform sampler2D uNormalMap;
+#endif
+#ifndef TERRAIN_SURFACE
 uniform sampler2D uHeightMap;
+#endif
+#ifndef TERRAIN_SURFACE
 uniform sampler2D uOcclusionMap;
+#endif
+#ifndef TERRAIN_SURFACE
 uniform sampler2D uSpecularMap;
+#endif
 uniform bool uFlipNormalY;
 uniform bool uHasNormal;
 uniform bool uHasHeight;
@@ -24,7 +32,9 @@ uniform float uOcclusionStrength;
 uniform vec3 uSpecularColor;
 uniform vec3 uColor;
 uniform vec2 uTiling;
+#ifndef TERRAIN_SURFACE
 uniform sampler2D uAlbedo;
+#endif
 uniform bool uHasTexture;
 uniform bool uAlphaMask;
 uniform float uAlphaCutoff;
@@ -52,7 +62,9 @@ uniform mat4 uSpotInverse[MAX_SPOT_LIGHTS];
 uniform bool uAlphaBlend;
 uniform bool uHasOpacityMap;
 uniform float uOpacity;
+#ifndef TERRAIN_SURFACE
 uniform sampler2D uOpacityMap;
+#endif
 
 struct PointLightData {
     vec3 position;
@@ -87,8 +99,10 @@ uniform samplerCube uPointMaps[MAX_POINT_LIGHTS];
 uniform sampler2D uSpotMaps[MAX_SPOT_LIGHTS];
 
 vec3 materialSpecular;
+float materialShininess;
 vec3 geometricNormal;
 
+#ifndef TERRAIN_SURFACE
 float surfaceOpacity(vec2 uv, vec2 dx, vec2 dy) {
     float opacity = uOpacity;
 
@@ -99,6 +113,8 @@ float surfaceOpacity(vec2 uv, vec2 dx, vec2 dy) {
 
     return opacity;
 }
+
+#endif
 
 // Los colores uniformes se interpretan como sRGB y se convierten antes de iluminar.
 vec3 toLinear(vec3 color) {
@@ -486,7 +502,7 @@ vec3 directLight(
 
     // Suprime reflejos especulares si la superficie no mira hacia la luz.
     float specular = diffuse > 0.0
-        ? uSpecular * pow(max(dot(normal, halfway), 0.0), uShininess)
+        ? uSpecular * pow(max(dot(normal, halfway), 0.0), materialShininess)
         : 0.0;
 
     return (1.0 - shadow) * toLinear(color) * strength
@@ -495,6 +511,7 @@ vec3 directLight(
 
 // Parallax occlusion mapping. Blanco=alto, negro=profundo; repetición de UV.
 // No modifica geometría, silueta ni mapas de sombras.
+#ifndef TERRAIN_SURFACE
 vec2 parallaxUV(
     vec2 uv,
     vec3 viewDirectionTS,
@@ -542,6 +559,8 @@ vec2 parallaxUV(
     return mix(currentUV, previousUV, weight);
 }
 
+#endif
+
 void main() {
     // Antes de cualquier retorno/discard dependiente del fragmento, incluido POM.
     vec2 baseUV = vUV * uTiling;
@@ -574,6 +593,18 @@ void main() {
         normal);
     vec3 viewDelta = uViewPosition - vPosition;
     vec3 towardView = viewDelta / max(length(viewDelta), 0.00001);
+#ifdef TERRAIN_SURFACE
+    vec2 rawDx = dFdx(vUV), rawDy = dFdy(vUV);
+    TerrainSample surface = terrainSample(vUV, rawDx, rawDy, uTiling, transpose(tbn) * towardView);
+    float terrainAlpha = uOpacity * terrainOpacity(vUV, rawDx, rawDy, uTiling);
+    if (uAlphaMask && terrainAlpha < uAlphaCutoff) discard;
+    vec3 albedo = toLinear(uColor) * surface.albedo;
+    normal = normalize(tbn * surface.normalTS);
+    materialSpecular = surface.specular;
+    materialShininess = surface.shininess;
+    float ao = surface.ao;
+#else
+    materialShininess = uShininess;
     vec2 uv = parallaxUV(
         baseUV,
         transpose(tbn) * towardView,
@@ -617,6 +648,7 @@ void main() {
             textureGrad(uOcclusionMap, uv, detailDx, detailDy).r,
             uOcclusionStrength)
         : 1.0;
+#endif
     vec3 result = albedo * uAmbient * ao;
 
     if (uDirectionalEnabled) {
@@ -703,7 +735,11 @@ void main() {
     result = result / (result + vec3(1.0));
     float outputAlpha = 1.0;
     if (uAlphaBlend) {
+#ifdef TERRAIN_SURFACE
+        outputAlpha = clamp(terrainAlpha, 0.0, 1.0);
+#else
         outputAlpha = surfaceOpacity(uv, detailDx, detailDy);
+#endif
     }
     fragmentColor = vec4(result, outputAlpha);
 }

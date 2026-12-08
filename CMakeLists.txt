@@ -145,6 +145,8 @@ add_executable(DernierEclat
     src/graphics/StbImage.cpp
     src/graphics/Texture2D.cpp
     src/graphics/TextureLoader.cpp
+    src/graphics/TerrainSurface.cpp
+    src/graphics/Terrain.cpp
     src/scene/BehaviorRegistry.cpp
     src/scene/Component.cpp
     src/scene/GameObject.cpp

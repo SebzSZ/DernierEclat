@@ -41,6 +41,7 @@ private:
     LightingSettings lighting_;
     std::unique_ptr<ShaderProgram> depthShader_;
     std::unique_ptr<ShaderProgram> pointDepthShader_;
+    std::unique_ptr<ShaderProgram> terrainDepthShader_, terrainPointDepthShader_;
     std::array<ShadowMap, LightingSettings::MaxDirectionalLights> directionalMaps_;
     std::array<ShadowMap, LightingSettings::MaxSpotLights> spotMaps_;
     std::array<ShadowCubeMap, LightingSettings::MaxPointLights> pointMaps_;

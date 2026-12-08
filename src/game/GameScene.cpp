@@ -5,6 +5,7 @@
 #include "components/Material.h"
 #include "components/MeshRenderer.h"
 #include "graphics/Primitives.h"
+#include "graphics/Terrain.h"
 #include "game/GameHud.h"
 #include "scene/SceneRegistry.h"
 
@@ -35,12 +36,9 @@ namespace {
     void build(Application& app, const std::filesystem::path& assets) {
         auto& scene = app.scene();
         auto shader = std::make_shared<ShaderProgram>(assets / "shaders/lit.vert", assets / "shaders/lit.frag");
-        auto plane = std::make_shared<Mesh>(Primitives::create(PrimitiveType::Plane));
         auto cube = std::make_shared<Mesh>(Primitives::create(PrimitiveType::Cube));
-        auto* floor = scene.createObject("Suelo provisional");
-        floor->transform().setScale({24,1,24});
-        floor->addComponent<MeshRenderer>(plane);
-        floor->addComponent<Material>(shader, glm::vec3(0.24f,0.30f,0.29f), ShadingModel::BlinnPhong);
+        Terrain::create(scene, "Terreno provisional", {24,24}, Terrain::shader(assets),
+                        Terrain::provisionalSurface(app, assets), {12,12});
         const auto box = [&](const char* name, glm::vec3 p, glm::vec3 size, float yaw = 0) {
             auto* object = scene.createObject(name);
             object->transform().setPosition(p);
