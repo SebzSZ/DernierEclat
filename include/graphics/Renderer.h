@@ -6,6 +6,7 @@
 
 #include "graphics/CollisionDebugRenderer.h"
 #include "graphics/LightingSettings.h"
+#include "graphics/Mesh.h"
 #include "graphics/ShaderProgram.h"
 #include "graphics/ShadowCubeMap.h"
 #include "graphics/ShadowMap.h"
@@ -37,6 +38,9 @@ private:
     // ==============================
     // Configuración y recursos de sombras
     // ==============================
+    void renderSkybox(const Scene& scene, const glm::mat4& view, const glm::mat4& projection);
+    std::unique_ptr<ShaderProgram> skyboxShader_;
+    std::unique_ptr<Mesh> skyboxMesh_;
     CollisionDebugRenderer collisionDebug_;
     LightingSettings lighting_;
     std::unique_ptr<ShaderProgram> depthShader_;

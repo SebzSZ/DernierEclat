@@ -6,6 +6,15 @@
 #include "components/AudioSource.h"
 
 Scene::Scene() : collisions_(*this) {}
+
+Skybox& Scene::setSkybox(const Skybox::Faces& faces) {
+    auto next = std::make_unique<Skybox>(faces);
+    skybox_.swap(next);
+    return *skybox_;
+}
+
+void Scene::removeSkybox() { skybox_.reset(); }
+
 Scene::~Scene() {
     // Rompe primero los enlaces de jerarquía para que ningún destructor
     // recorra objetos ya liberados, independientemente de su orden de creación.

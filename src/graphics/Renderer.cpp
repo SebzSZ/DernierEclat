@@ -3,6 +3,8 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include <glm/gtc/quaternion.hpp>
+#include "graphics/Primitives.h"
 
 #include "components/Camera.h"
 #include "components/DirectionalLight.h"
@@ -285,6 +287,9 @@ void Renderer::initialize(const std::filesystem::path& assets) {
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
+    skyboxShader_ = std::make_unique<ShaderProgram>(
+        assets / "shaders/skybox.vert", assets / "shaders/skybox.frag");
+    skyboxMesh_ = std::make_unique<Mesh>(Primitives::create(PrimitiveType::Cube));
     collisionDebug_.initialize(assets);
 }
 
@@ -550,6 +555,8 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height,
         drawItem(item);
     }
 
+    renderSkybox(scene, view, projection);
+
     if (!blendItems.empty()) {
         glEnable(GL_BLEND);
         glBlendEquation(GL_FUNC_ADD);
@@ -566,4 +573,63 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height,
 
     // Pasada final independiente, después de opacos, recortes y transparencias.
     collisionDebug_.render(scene, view, projection);
+}
+
+// Pasada aislada: no participa en luces, drawCasters ni la lista de GameObjects.
+void Renderer::renderSkybox(const Scene& scene, const glm::mat4& view, const glm::mat4& projection) {
+    const auto* sky = scene.skybox();
+    if (!sky || !sky->enabled) return;
+
+    struct RestoreSkybox {
+        GLint program, vao, activeTexture, cube, sampler, depthFunc;
+        GLboolean depthMask, depthTest, cull, blend, seamless;
+        RestoreSkybox() {
+            glGetIntegerv(GL_CURRENT_PROGRAM, &program);
+            glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
+            glGetIntegerv(GL_ACTIVE_TEXTURE, &activeTexture);
+            glGetIntegerv(GL_DEPTH_FUNC, &depthFunc);
+            glGetBooleanv(GL_DEPTH_WRITEMASK, &depthMask);
+            depthTest = glIsEnabled(GL_DEPTH_TEST);
+            cull = glIsEnabled(GL_CULL_FACE);
+            blend = glIsEnabled(GL_BLEND);
+            seamless = glIsEnabled(GL_TEXTURE_CUBE_MAP_SEAMLESS);
+            glActiveTexture(GL_TEXTURE0);
+            glGetIntegerv(GL_TEXTURE_BINDING_CUBE_MAP, &cube);
+            glGetIntegerv(GL_SAMPLER_BINDING, &sampler);
+        }
+        ~RestoreSkybox() {
+            glUseProgram(static_cast<GLuint>(program));
+            glBindVertexArray(static_cast<GLuint>(vao));
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_CUBE_MAP, static_cast<GLuint>(cube));
+            glBindSampler(0, static_cast<GLuint>(sampler));
+            glActiveTexture(static_cast<GLenum>(activeTexture));
+            glDepthFunc(static_cast<GLenum>(depthFunc));
+            glDepthMask(depthMask);
+            set(GL_DEPTH_TEST, depthTest);
+            set(GL_CULL_FACE, cull);
+            set(GL_BLEND, blend);
+            set(GL_TEXTURE_CUBE_MAP_SEAMLESS, seamless);
+        }
+        static void set(GLenum capability, GLboolean enabled) {
+            if (enabled) glEnable(capability); else glDisable(capability);
+        }
+    } restore;
+
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glDepthMask(GL_FALSE);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_BLEND);
+    glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
+    glBindSampler(0, 0);
+    sky->bind(0); // Solo cambia el target CUBE_MAP; conserva 2D/ARRAY y sombras 6..14.
+    skyboxShader_->use();
+    skyboxShader_->setInt("uSkybox", 0);
+    skyboxShader_->setMatrix4("uView", glm::mat4(glm::mat3(view)));
+    skyboxShader_->setMatrix4("uProjection", projection);
+    skyboxShader_->setMatrix4("uRotation", glm::mat4_cast(glm::quat(glm::radians(sky->rotation))));
+    skyboxShader_->setVector3("uColor", sky->color);
+    skyboxShader_->setFloat("uIntensity", sky->intensity);
+    skyboxMesh_->draw();
 }

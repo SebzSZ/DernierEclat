@@ -6,6 +6,7 @@
 #include "collision/CollisionSystem.h"
 #include "scene/GameObject.h"
 #include "ui/Canvas.h"
+#include "graphics/Skybox.h"
 
 class Scene {
 public:
@@ -16,6 +17,12 @@ public:
     Scene(const Scene&) = delete;
     Scene& operator=(const Scene&) = delete;
     ~Scene();
+
+    // Carga primero; si falla, conserva el cielo anterior. Devuelve referencia prestada.
+    Skybox& setSkybox(const Skybox::Faces& faces);
+    Skybox* skybox() { return skybox_.get(); }
+    const Skybox* skybox() const { return skybox_.get(); }
+    void removeSkybox();
 
     UI::Canvas& canvas() { return canvas_; }
     const UI::Canvas& canvas() const { return canvas_; }
@@ -48,6 +55,7 @@ private:
     friend class AudioSystem;
     void synchronizeAudio(bool hasListener);
 
+    std::unique_ptr<Skybox> skybox_;
     UI::Canvas canvas_; // vive hasta después de destruir los componentes
     CollisionSystem collisions_;
     std::vector<std::unique_ptr<GameObject>> objects_;

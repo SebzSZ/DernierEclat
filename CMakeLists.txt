@@ -139,6 +139,7 @@ add_executable(DernierEclat
     src/graphics/Mesh.cpp
     src/graphics/Primitives.cpp
     src/graphics/Renderer.cpp
+    src/graphics/Skybox.cpp
     src/graphics/ShaderProgram.cpp
     src/graphics/ShadowCubeMap.cpp
     src/graphics/ShadowMap.cpp
@@ -202,4 +203,10 @@ if(WIN32)
         VERBATIM
     )
     add_dependencies(DernierEclat DernierEclatAudioRuntime)
+endif()
+
+# Comprobación provisional en GameScene; OFF conserva la Skybox sin controles ni cristal.
+option(DERNIER_SKYBOX_DEBUG_CONTROLS "Controles provisionales de Skybox" ON)
+if(DERNIER_SKYBOX_DEBUG_CONTROLS)
+    target_compile_definitions(DernierEclat PRIVATE DERNIER_SKYBOX_DEBUG_CONTROLS)
 endif()

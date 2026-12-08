@@ -6,6 +6,7 @@
 #include "components/MeshRenderer.h"
 #include "graphics/Primitives.h"
 #include "graphics/Terrain.h"
+#include <algorithm>
 #include "game/GameHud.h"
 #include "scene/SceneRegistry.h"
 
@@ -33,8 +34,69 @@ namespace {
         }
         GameObject::ID player_;
     };
+    // Recursos prestados de CGA, exclusivamente para comprobar esta integración.
+    Skybox::Faces provisionalSkybox(const std::filesystem::path& assets) {
+        const auto folder = assets / "textures/skybox-provisional";
+        return {folder / "blood-valley_ft.tga", folder / "blood-valley_bk.tga",
+                folder / "blood-valley_up.tga", folder / "blood-valley_dn.tga",
+                folder / "blood-valley_rt.tga", folder / "blood-valley_lf.tga"};
+    }
+
+#ifdef DERNIER_SKYBOX_DEBUG_CONTROLS
+    class SkyboxChecks final : public Component {
+    public:
+        SkyboxChecks(Application& app, GameHud& hud, Skybox::Faces faces,
+                     GameObject::ID follow, GameObject::ID inspection)
+            : app_(app), hud_(hud), faces_(std::move(faces)),
+              follow_(follow), inspection_(inspection) {}
+    private:
+        void onUpdate(float dt) override {
+            auto& input = app_.input();
+            auto& scene = object().scene();
+            if (input.isKeyPressed(GLFW_KEY_F10)) {
+                inspecting_ = !inspecting_;
+                auto* inspection = scene.find(inspection_);
+                inspection->setActive(inspecting_);
+                app_.setActiveCamera(inspecting_ ? inspection_ : follow_);
+                hud_.showNotice(inspecting_
+                    ? u8"Inspección: WASD, Shift y botón derecho + ratón. F10 vuelve."
+                    : u8"Cámara de seguimiento.", 5);
+            }
+            if (input.isKeyPressed(GLFW_KEY_N)) {
+                if (scene.skybox()) scene.removeSkybox();
+                else { scene.setSkybox(faces_); tinted_ = false; }
+                hud_.showNotice(scene.skybox() ? u8"Skybox creada." : u8"Skybox eliminada.");
+            }
+            if (input.isKeyPressed(GLFW_KEY_M)) {
+                scene.setSkybox(faces_);
+                tinted_ = false;
+                hud_.showNotice(u8"Skybox sustituida; parámetros predeterminados.");
+            }
+            if (auto* sky = scene.skybox()) {
+                if (input.isKeyPressed(GLFW_KEY_B)) sky->enabled = !sky->enabled;
+                if (input.isKeyPressed(GLFW_KEY_T)) {
+                    tinted_ = !tinted_;
+                    sky->color = tinted_ ? glm::vec3(0.6f,0.8f,1.0f) : glm::vec3(1.0f);
+                }
+                if (input.isKeyDown(GLFW_KEY_Y)) sky->rotation.y += 30.0f * dt;
+                const float axis = static_cast<float>(input.isKeyDown(GLFW_KEY_EQUAL)) -
+                                   static_cast<float>(input.isKeyDown(GLFW_KEY_MINUS));
+                sky->intensity = std::clamp(sky->intensity + axis * dt, 0.0f, 3.0f);
+            }
+            if (input.isKeyPressed(GLFW_KEY_H))
+                hud_.showNotice(u8"F10 cámara | B activar | T tinte | Y girar | -/= intensidad | N quitar/crear | M sustituir", 8);
+        }
+        Application& app_;
+        GameHud& hud_;
+        Skybox::Faces faces_;
+        GameObject::ID follow_, inspection_;
+        bool inspecting_ = false, tinted_ = false;
+    };
+#endif
+
     void build(Application& app, const std::filesystem::path& assets) {
         auto& scene = app.scene();
+        scene.setSkybox(provisionalSkybox(assets));
         auto shader = std::make_shared<ShaderProgram>(assets / "shaders/lit.vert", assets / "shaders/lit.frag");
         auto cube = std::make_shared<Mesh>(Primitives::create(PrimitiveType::Cube));
         Terrain::create(scene, "Terreno provisional", {24,24}, Terrain::shader(assets),
@@ -70,9 +132,30 @@ namespace {
         camera->addComponent<Camera>(55,0.1f,100);
         camera->addComponent<FollowCamera>(player.id());
         app.setActiveCamera(camera->id());
+#ifdef DERNIER_SKYBOX_DEBUG_CONTROLS
+        // Cámara alternativa en la misma escena; reutiliza el comportamiento existente.
+        auto* inspection = scene.createObject("Inspeccion de Skybox");
+        inspection->transform().setPosition({0,5,16});
+        inspection->addComponent<Camera>(55,0.1f,100);
+        app.addBehavior(*inspection, "FreeCameraController", {{"speed",8}, {"referenceViews",0}});
+        inspection->setActive(false);
+        auto* glass = scene.createObject("Transparencia provisional Skybox");
+        glass->transform().setPosition({0,3,0});
+        glass->transform().setScale({3,4,0.2f});
+        glass->addComponent<MeshRenderer>(cube);
+        auto& glassMaterial = glass->addComponent<Material>(
+            shader, glm::vec3(0.6f,0.85f,1.0f), ShadingModel::BlinnPhong);
+        glassMaterial.setAlphaMode(AlphaMode::Blend);
+        glassMaterial.setOpacity(0.35f);
+#endif
         auto* hudOwner = scene.createObject("Game HUD");
         auto& hud = hudOwner->addComponent<GameHud>(app, assets, GameAssets::InitialHealth);
         hud.showNotice(u8"Flechas para moverte. Busca los cinco fragmentos.", 4);
+#ifdef DERNIER_SKYBOX_DEBUG_CONTROLS
+        hudOwner->addComponent<SkyboxChecks>(app, hud, provisionalSkybox(assets),
+                                           camera->id(), inspection->id());
+        hud.showNotice(u8"Skybox provisional: F10 inspeccionar, H ver controles.", 8);
+#endif
     #ifdef DERNIER_CANVAS_DEBUG_CONTROLS
         attachCanvasDebugControls(app, *hudOwner, hud, assets);
     #endif
