@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <chrono>
 #include <stdexcept>
+#include <thread>
+#include <utility>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -35,7 +37,10 @@ int Application::launch(char* argv[], const std::string& initialScene) {
         // construirse los recursos gráficos del renderer y de la escena.
         app.textures_.setMissingPath(assets / "textures/missing.png");
         app.renderer_.initialize(assets);
-        SceneRegistry::build(initialScene, app, assets);
+        app.canvasRenderer_.initialize(assets);
+        app.assets_ = assets;
+        app.changeScene(initialScene);
+        app.applySceneChange();
         app.run();
     } catch (const std::exception& e) {
         Console::error("Aplicación", e.what());
@@ -45,14 +50,14 @@ int Application::launch(char* argv[], const std::string& initialScene) {
 }
 
 Component& Application::addBehavior(GameObject& object, const std::string& name, const BehaviorParameters& parameters) {
-    if (&object.scene() != &scene_)
+    if (&object.scene() != scene_.get())
         throw std::invalid_argument("[Application] El objeto pertenece a otra escena.");
-    BehaviorContext context{*input_, renderer_.lightingSettings()};
+    BehaviorContext context{*input_, renderer_.lightingSettings(), *this};
     auto component = BehaviorRegistry::create(name, context, parameters);
     return object.addComponent(std::move(component));
 }
 
-Application::Application() : window_(800, 600, "Dernier Éclat") {
+Application::Application() : window_(1920, 1080, "Dernier Éclat", true) {
     // Inicializa GLFW y crea el contexto OpenGL antes de usar la entrada
     window_.initialize();
 
@@ -62,7 +67,7 @@ Application::Application() : window_(800, 600, "Dernier Éclat") {
 
 // La cámara se identifica por ID para resolverla de nuevo tras actualizar la escena.
 void Application::setActiveCamera(GameObject::ID camera) {
-    auto* object = scene_.find(camera);
+    auto* object = scene_->find(camera);
     if (!object || !object->getComponent<Camera>())
         throw std::invalid_argument("[Application] El objeto debe pertenecer a la escena y tener Camera.");
     camera_ = camera;
@@ -71,6 +76,23 @@ void Application::setActiveCamera(GameObject::ID camera) {
 // ==============================
 // Ciclo principal
 // ==============================
+void Application::changeScene(const std::string& name) {
+    if (!SceneRegistry::contains(name))
+        throw std::invalid_argument("[Application] No existe la escena: " + name);
+    if (pendingScene_.empty()) pendingScene_ = name;
+}
+void Application::restartScene() { changeScene(currentScene_); }
+void Application::applySceneChange() {
+    const auto next = std::exchange(pendingScene_, {});
+    // Fuera de update/callbacks y con contexto OpenGL vigente.
+    camera_ = 0;
+    scene_.reset();
+    renderer_.lightingSettings() = LightingSettings{};
+    scene_ = std::make_unique<Scene>();
+    currentScene_ = next;
+    SceneRegistry::build(currentScene_, *this, assets_);
+}
+
 void Application::run() {
     // Cada instancia permite una sola llamada a run(), incluso si el ciclo anterior terminó.
     if (hasRun_)
@@ -114,17 +136,31 @@ void Application::run() {
 
         // Los comportamientos consumen la entrada y solicitan captura del cursor.
         // finishFrame() aplica esas solicitudes después de actualizar la escena.
-        scene_.update(deltaTime);
+        scene_->update(deltaTime);
         input_->finishFrame();
+        if (window_.shouldClose()) break;
+        if (!pendingScene_.empty()) {
+            applySceneChange();
+            previous = Clock::now();
+            continue; // la escena nueva recibe onStart antes de su primer render
+        }
         // Resuelve de nuevo el ID: un comportamiento puede haber solicitado
         // la destrucción de la cámara durante la actualización.
-        auto* cameraObject = scene_.find(camera_);
+        auto* cameraObject = scene_->find(camera_);
         auto* camera = cameraObject ? cameraObject->getComponent<Camera>() : nullptr;
-        if (!camera || !camera->isEnabled() || !cameraObject->isActiveInHierarchy())
+        if (camera_ && (!camera || !camera->isEnabled() || !cameraObject->isActiveInHierarchy()))
             throw std::logic_error("[Application] No hay una cámara activa disponible.");
 
-        window_.clear(0.0157f, 0.0392f, 0.1216f, 1.0000f);
-        renderer_.render(scene_, *camera, window_.getBufferWidth(), window_.getBufferHeight());
+        const int width = window_.getBufferWidth(), height = window_.getBufferHeight();
+        glViewport(0, 0, width, height);
+        window_.clear(0, 0, 0, 1); // bandas negras fuera del área 16:9
+        const auto view = UI::Viewport::fit(width, height);
+        if (camera)
+            renderer_.render(*scene_, *camera, view.width, view.height, view.x, view.y);
+        canvasRenderer_.render(scene_->canvas(), width, height);
         window_.swapBuffers();
+        // VSync no limita a 60 en monitores de 120/144 Hz; este límite sí.
+        std::this_thread::sleep_until(now + std::chrono::duration_cast<Clock::duration>(
+            std::chrono::duration<double>(1.0 / 60.0)));
     }
 }

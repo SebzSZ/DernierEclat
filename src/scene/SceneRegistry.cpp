@@ -31,8 +31,14 @@ void SceneRegistry::validate() {
     }
 }
 
+bool SceneRegistry::contains(const std::string& name) {
+    for (auto* entry = SceneRegistration::head(); entry; entry = entry->next_)
+        if (name == entry->name_) return true;
+    return false;
+}
+
 void SceneRegistry::build(const std::string& name, Application& app, const std::filesystem::path& assets) {
-    if (app.scene().objectCount() != 0)
+    if (app.scene().objectCount() != 0 || !app.scene().canvas().elements().empty())
         throw std::logic_error("[SceneRegistry] El montaje inicial requiere una escena vacía.");
     for (auto* entry = SceneRegistration::head(); entry; entry = entry->next_) {
         if (name != entry->name_) continue;

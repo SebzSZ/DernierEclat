@@ -6,6 +6,23 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 
 # ==============================
+# Dependencia FreeType
+# ==============================
+set(FT_DISABLE_ZLIB ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_BZIP2 ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_PNG ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_HARFBUZZ ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_BROTLI ON CACHE BOOL "" FORCE)
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
+FetchContent_Declare(freetype
+    URL "${CMAKE_CURRENT_SOURCE_DIR}/third_party/freetype-2.13.3.tar.gz"
+    URL_HASH SHA256=bc5c898e4756d373e0d991bab053036c5eb2aa7c0d5c67e8662ddc6da40c4103
+)
+FetchContent_MakeAvailable(freetype)
+
+# ==============================
 # Dependencia GLFW
 # ==============================
 FetchContent_Declare(
@@ -84,6 +101,14 @@ add_executable(DernierEclat
     src/components/MeshRenderer.cpp
     src/graphics/Model.cpp
     src/graphics/ModelLoader.cpp
+    src/ui/Canvas.cpp
+    src/ui/Font.cpp
+    src/ui/CanvasRenderer.cpp
+    src/game/GameHud.cpp
+    src/game/MainMenuScene.cpp
+    src/game/GameScene.cpp
+    src/game/VictoryScene.cpp
+    src/game/DefeatScene.cpp
     src/main.cpp
     src/components/Camera.cpp
     src/components/DirectionalLight.cpp
@@ -110,6 +135,7 @@ add_executable(DernierEclat
     src/scene/Scene.cpp
     src/scene/SceneRegistry.cpp
     src/scene/Transform.cpp
+    src/game/CanvasDebugControls.cpp # Debug, quitar despues
     ${BEHAVIOR_SOURCES}
     ${CUSTOM_SCENE_SOURCES}
 )
@@ -118,9 +144,14 @@ add_executable(DernierEclat
 # Enlaces y opciones de compilación
 # ==============================
 target_include_directories(DernierEclat PRIVATE include include/stb)
-target_link_libraries(DernierEclat PRIVATE glfw glm::glm assimp)
+target_link_libraries(DernierEclat PRIVATE glfw glm::glm assimp freetype)
 target_compile_features(DernierEclat PRIVATE cxx_std_17)
-target_compile_definitions(DernierEclat PRIVATE GLFW_INCLUDE_NONE GLM_ENABLE_EXPERIMENTAL)
+# target_compile_definitions(DernierEclat PRIVATE GLFW_INCLUDE_NONE GLM_ENABLE_EXPERIMENTAL)
+target_compile_definitions(DernierEclat PRIVATE
+    GLFW_INCLUDE_NONE
+    GLM_ENABLE_EXPERIMENTAL
+    DERNIER_CANVAS_DEBUG_CONTROLS
+)
 target_compile_options(DernierEclat PRIVATE
     "$<$<CXX_COMPILER_ID:MSVC>:/utf-8;/W4>"
     "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall;-Wextra;-Wpedantic>"

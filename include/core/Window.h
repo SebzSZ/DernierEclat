@@ -6,7 +6,7 @@
 
 class Window {
 public:
-    Window(int width, int height, const std::string& title);
+    Window(int width, int height, const std::string& title, bool fullscreen = false);
     ~Window();
 
     Window(const Window&) = delete;
@@ -44,6 +44,7 @@ private:
    GLint width_;
    GLint height_;
    std::string title_;
+   bool fullscreen_;
 
    GLint framebufferWidth_ = 0;
    GLint framebufferHeight_ = 0;

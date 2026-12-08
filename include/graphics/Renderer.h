@@ -28,7 +28,7 @@ public:
     // ==============================
     // Requiere un contexto OpenGL activo y debe preceder a render().
     void initialize(const std::filesystem::path& assets);
-    void render(Scene& scene, const Camera& camera, int width, int height);
+    void render(Scene& scene, const Camera& camera, int width, int height, int x = 0, int y = 0);
     LightingSettings& lightingSettings() { return lighting_; }
     void toggleCollisionDebug() { collisionDebug_.setEnabled(!collisionDebug_.isEnabled()); }
     bool collisionDebugEnabled() const { return collisionDebug_.isEnabled(); }

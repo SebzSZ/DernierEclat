@@ -6,6 +6,7 @@
 #include "scene/Component.h"
 #include "scene/BehaviorParameters.h"
 
+class Application;
 class Input;
 struct LightingSettings;
 
@@ -13,6 +14,7 @@ struct LightingSettings;
 struct BehaviorContext {
     Input& input;
     LightingSettings& lighting;
+    Application& application; // transiciones, cierre y acceso al Canvas de la escena
 };
 
 // Enlaza un descriptor sin construir componentes. El descriptor y su nombre

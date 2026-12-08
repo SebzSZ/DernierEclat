@@ -1,5 +1,5 @@
 #include "core/Application.h"
 
 int main(int, char* argv[]) {
-    return Application::launch(argv, "CollisionScene");
+    return Application::launch(argv, "MainMenuScene");
 }

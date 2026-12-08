@@ -6,8 +6,8 @@
 // ==============================
 // Constructor y destructor
 // ==============================
-Window::Window(int width, int height, const std::string& title)
-    : width_(width), height_(height), title_(title) {}
+Window::Window(int width, int height, const std::string& title, bool fullscreen)
+    : width_(width), height_(height), title_(title), fullscreen_(fullscreen) {}
 
 Window::~Window() {
     if (window_)
@@ -39,7 +39,10 @@ void Window::initialize() {
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
 #endif
 
-    window_ = glfwCreateWindow(width_, height_, title_.c_str(), nullptr, nullptr);
+    GLFWmonitor* monitor = fullscreen_ ? glfwGetPrimaryMonitor() : nullptr;
+    if (fullscreen_ && !monitor) throw std::runtime_error("[Window] No hay monitor principal.");
+    if (fullscreen_) glfwWindowHint(GLFW_REFRESH_RATE, 60);
+    window_ = glfwCreateWindow(width_, height_, title_.c_str(), monitor, nullptr);
     if (!window_)
         throw std::runtime_error("[Window] No se pudo crear la ventana.");
 

@@ -5,6 +5,7 @@
 
 #include "collision/CollisionSystem.h"
 #include "scene/GameObject.h"
+#include "ui/Canvas.h"
 
 class Scene {
 public:
@@ -15,6 +16,9 @@ public:
     Scene(const Scene&) = delete;
     Scene& operator=(const Scene&) = delete;
     ~Scene();
+
+    UI::Canvas& canvas() { return canvas_; }
+    const UI::Canvas& canvas() const { return canvas_; }
 
     CollisionSystem& collisions() { return collisions_; }
     const CollisionSystem& collisions() const { return collisions_; }
@@ -41,6 +45,7 @@ private:
     // ==============================
     // Estado interno
     // ==============================
+    UI::Canvas canvas_; // vive hasta después de destruir los componentes
     CollisionSystem collisions_;
     std::vector<std::unique_ptr<GameObject>> objects_;
     GameObject::ID nextId_ = 1;

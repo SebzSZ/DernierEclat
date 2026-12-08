@@ -3,6 +3,7 @@
 #include <memory>
 #include <string>
 
+#include "ui/CanvasRenderer.h"
 #include "core/Input.h"
 #include "core/Window.h"
 #include "graphics/Renderer.h"
@@ -30,7 +31,13 @@ public:
     LightingSettings& lightingSettings() { return renderer_.lightingSettings(); }
     TextureLoader& textures() { return textures_; }
     ModelLoader& models() { return models_; }
-    Scene& scene() { return scene_; }
+    Scene& scene() { return *scene_; }
+    UI::FontLoader& fonts() { return fonts_; }
+    // Solicitudes diferidas: la primera transición del fotograma prevalece.
+    void changeScene(const std::string& name);
+    void restartScene();
+    void quit() { window_.close(); }
+    const std::string& currentSceneName() const { return currentScene_; }
     Input& input() { return *input_; }
     void setActiveCamera(GameObject::ID camera);
 
@@ -44,8 +51,13 @@ private:
     std::unique_ptr<Input> input_;
     TextureLoader textures_;
     ModelLoader models_{textures_};
-    Scene scene_;
+    UI::FontLoader fonts_;
+    std::unique_ptr<Scene> scene_ = std::make_unique<Scene>();
     Renderer renderer_;
+    UI::CanvasRenderer canvasRenderer_;
+    std::filesystem::path assets_;
+    std::string currentScene_, pendingScene_;
+    void applySceneChange();
     GameObject::ID camera_ = 0;
     bool hasRun_ = false;
 };

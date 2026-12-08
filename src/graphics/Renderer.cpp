@@ -91,11 +91,11 @@ namespace {
     // Al salir de render(), incluso por excepción, vuelve al framebuffer de ventana
     // y desvincula programa y texturas. No recupera todo el estado OpenGL previo.
     struct RestoreFrame {
-        int width, height;
+        int width, height, x, y;
 
         ~RestoreFrame() {
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
-            glViewport(0, 0, width, height);
+            glViewport(x, y, width, height);
             glDepthMask(GL_TRUE);
             glDisable(GL_BLEND);
             glDisable(GL_FRAMEBUFFER_SRGB);
@@ -266,7 +266,7 @@ void Renderer::initialize(const std::filesystem::path& assets) {
     collisionDebug_.initialize(assets);
 }
 
-void Renderer::render(Scene& scene, const Camera& camera, int width, int height) {
+void Renderer::render(Scene& scene, const Camera& camera, int width, int height, int x, int y) {
     // ==============================
     // Validación y preparación del fotograma
     // ==============================
@@ -283,7 +283,7 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height)
 
     auto* directional = directionals.empty() ? nullptr : directionals.front();
 
-    RestoreFrame restore{width, height};
+    RestoreFrame restore{width, height, x, y};
 
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LESS);
@@ -397,7 +397,7 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height)
     // Dibujo desde la cámara
     // ==============================
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(0, 0, width, height);
+    glViewport(x, y, width, height);
 
     // Los shaders entregan color lineal para convertirlo al framebuffer sRGB.
     // Las pasadas de sombras almacenan datos y mantienen esta conversión desactivada.
