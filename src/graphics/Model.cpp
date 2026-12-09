@@ -10,8 +10,7 @@
 const GeometryBounds& Model::meshReferenceBounds(std::size_t nodeIndex, std::size_t meshIndex) const {
     const auto& node = nodes_.at(nodeIndex);
     const auto found = std::find(node.meshes.begin(), node.meshes.end(), meshIndex);
-    if (found == node.meshes.end())
-        throw std::out_of_range("[Model] La malla no pertenece al nodo.");
+    if (found == node.meshes.end()) throw std::out_of_range("[Model] La malla no pertenece al nodo.");
     return node.referenceBounds.at(static_cast<std::size_t>(found - node.meshes.begin()));
 }
 
@@ -24,7 +23,7 @@ GameObject& Model::instantiate(Scene& scene, const std::string& name, std::share
         pose->global.resize(nodes_.size());
         std::vector<GameObject*> objects;
         std::vector<GameObject::ID> ids;
-        for (std::size_t i=0; i<nodes_.size(); ++i) {
+        for (std::size_t i = 0; i < nodes_.size(); ++i) {
             const auto& node = nodes_[i];
             auto* obj = scene.createObject(node.name);
             obj->setParent(node.parent < 0 ? root : objects.at(static_cast<std::size_t>(node.parent)));
@@ -33,19 +32,22 @@ GameObject& Model::instantiate(Scene& scene, const std::string& name, std::share
             obj->geometryNode_ = i;
             objects.push_back(obj);
             ids.push_back(obj->id());
-            pose->global[i] = node.parent < 0 ? node.local :
-                pose->global[static_cast<std::size_t>(node.parent)] * node.local;
+            pose->global[i] = node.parent < 0
+                                  ? node.local
+                                  : pose->global[static_cast<std::size_t>(node.parent)] * node.local;
             for (auto meshIndex : node.meshes) {
                 const auto& part = meshes_.at(meshIndex);
                 auto* draw = scene.createObject(node.name + "/mesh_" + std::to_string(meshIndex));
                 draw->setParent(obj);
                 auto& renderer = draw->addComponent<MeshRenderer>(part.mesh);
-                renderer.model_ = self; renderer.pose_ = pose;
-                renderer.node_ = i; renderer.meshIndex_ = meshIndex;
+                renderer.model_ = self;
+                renderer.pose_ = pose;
+                renderer.node_ = i;
+                renderer.meshIndex_ = meshIndex;
                 const auto& source = materials_.at(part.material);
-                auto& material = draw->addComponent<Material>(shader,source.color,ShadingModel::BlinnPhong);
+                auto& material = draw->addComponent<Material>(shader, source.color, ShadingModel::BlinnPhong);
                 material.setTexture(source.albedo);
-                material.setSpecular(source.specular,source.shininess);
+                material.setSpecular(source.specular, source.shininess);
                 material.setSpecularColor(source.specularColor);
                 material.setNormalMap(source.normal);
                 material.setHeightMap(source.height);
@@ -59,14 +61,15 @@ GameObject& Model::instantiate(Scene& scene, const std::string& name, std::share
                 if (source.opacity < 1.0f) {
                     material.setAlphaMode(AlphaMode::Blend);
                 } else if ((source.opacityMap && !source.opacityMap->isMissing()) ||
-                           (source.albedo && !source.albedo->isMissing() && source.albedo->hasTransparency())) {
+                           (source.albedo && !source.albedo->isMissing() &&
+                            source.albedo->hasTransparency())) {
                     material.setAlphaMode(AlphaMode::Mask);
                 }
             }
         }
         if (!clips_.empty()) {
             // No make_unique: el constructor es privado y solo Model tiene acceso.
-            root->addComponent(std::unique_ptr<Component>(new Animator(self,pose,std::move(ids))));
+            root->addComponent(std::unique_ptr<Component>(new Animator(self, pose, std::move(ids))));
         }
         return *root;
     } catch (...) {

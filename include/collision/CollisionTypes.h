@@ -5,9 +5,6 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 
-// ==============================
-// Volumenes geometricos
-// ==============================
 struct AABB {
     glm::vec3 min{0.0f};
     glm::vec3 max{0.0f};
@@ -31,9 +28,6 @@ struct GeometryBounds {
     SBB sphere;
 };
 
-// ==============================
-// Resultado de contacto
-// ==============================
 enum class ContactState { Separated, Touching, Penetrating };
 
 struct Contact {

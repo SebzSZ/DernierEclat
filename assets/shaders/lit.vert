@@ -34,7 +34,6 @@ mat4 skinMatrix() {
 }
 
 void main() {
-    // La iluminación compara posiciones y normales en espacio mundial.
     mat4 worldDeformation = uModel * skinMatrix();
     vec4 worldPosition = worldDeformation * vec4(aPosition, 1.0);
     vPosition = worldPosition.xyz;

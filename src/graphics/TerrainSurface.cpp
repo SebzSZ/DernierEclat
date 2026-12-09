@@ -1,10 +1,11 @@
-#include "graphics/TerrainSurface.h"
-#include "components/Material.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+#include "graphics/TerrainSurface.h"
+#include "components/Material.h"
 
 namespace {
     float linear(float x) {
@@ -13,7 +14,9 @@ namespace {
     float srgb(float x) {
         return x <= 0.0031308f ? x * 12.92f : 1.055f * std::pow(x, 1.0f / 2.4f) - 0.055f;
     }
-    glm::vec3 linear(glm::vec3 x) { return {linear(x.r), linear(x.g), linear(x.b)}; }
+    glm::vec3 linear(glm::vec3 x) {
+        return {linear(x.r), linear(x.g), linear(x.b)};
+    }
 
     // Estas operaciones se realizan al crear el recurso, nunca por fotograma.
     struct TextureState {
@@ -45,13 +48,11 @@ namespace {
             throw std::invalid_argument("[Terrain] Albedo requiere sRGB; mapas de datos requieren Linear.");
     }
 
-    std::vector<unsigned char> pixels(const std::shared_ptr<Texture2D>& texture,
-                                     unsigned size, unsigned kind) {
+    std::vector<unsigned char> pixels(const std::shared_ptr<Texture2D>& texture, unsigned size, unsigned kind) {
         std::vector<unsigned char> result(static_cast<std::size_t>(size) * size * 4, 255);
         if (!texture || texture->isMissing()) {
             if (kind == 1) {
-                for (std::size_t i = 0; i < result.size(); i += 4)
-                    result[i] = result[i + 1] = 128;
+                for (std::size_t i = 0; i < result.size(); i += 4) result[i] = result[i + 1] = 128;
             }
             return result;
         }
@@ -80,8 +81,7 @@ namespace {
                 const int ix = static_cast<int>(std::floor(sx)), iy = static_cast<int>(std::floor(sy));
                 const float fx = sx - ix, fy = sy - iy;
                 for (int c = 0; c < 4; ++c) {
-                    float v = glm::mix(glm::mix(sample(ix,iy,c), sample(ix+1,iy,c), fx),
-                                       glm::mix(sample(ix,iy+1,c), sample(ix+1,iy+1,c), fx), fy);
+                    float v = glm::mix(glm::mix(sample(ix, iy, c), sample(ix + 1, iy, c), fx), glm::mix(sample(ix, iy + 1, c), sample(ix + 1, iy + 1, c), fx), fy);
                     if (kind == 0 && c < 3) v = srgb(v);
                     result[(static_cast<std::size_t>(y) * size + x) * 4 + c] =
                         static_cast<unsigned char>(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f);
@@ -92,8 +92,7 @@ namespace {
     }
 }
 
-TerrainSurface::TerrainSurface(const std::array<const Material*, 4>& layers,
-                               std::shared_ptr<Texture2D> blendMap, unsigned resolution)
+TerrainSurface::TerrainSurface(const std::array<const Material*, 4>& layers, std::shared_ptr<Texture2D> blendMap, unsigned resolution)
     : blendMap_(std::move(blendMap)) {
     TextureState restore;
     GLint maxSize = 0, maxLayers = 0;
@@ -109,27 +108,25 @@ TerrainSurface::TerrainSurface(const std::array<const Material*, 4>& layers,
         if (!layers[i] || layers[i]->terrainSurface())
             throw std::invalid_argument("[Terrain] Se requieren cuatro Material sin terreno anidado.");
         const auto& m = *layers[i];
-        layers_[i] = {linear(m.color()), linear(m.specularColor()), m.tiling(),
-            m.specular(), m.shininess(), m.normalStrength(), m.heightScale(),
-            m.occlusionStrength(), m.opacity(), valid(m.normalMap()), valid(m.heightMap()), m.flipNormalY()};
+        layers_[i] = {
+            linear(m.color()), linear(m.specularColor()), m.tiling(),           m.specular(),
+            m.shininess(),     m.normalStrength(),        m.heightScale(),      m.occlusionStrength(),
+            m.opacity(),       valid(m.normalMap()),      valid(m.heightMap()), m.flipNormalY()};
     }
     try {
         glGenTextures(static_cast<GLsizei>(arrays_.size()), arrays_.data());
         for (unsigned kind = 0; kind < arrays_.size(); ++kind) {
             glBindTexture(GL_TEXTURE_2D_ARRAY, arrays_[kind]);
-            glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, kind == 0 ? GL_SRGB8_ALPHA8 : GL_RGBA8,
-                         resolution, resolution, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, kind == 0 ? GL_SRGB8_ALPHA8 : GL_RGBA8, resolution, resolution, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
             GLint allocated = 0;
             glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_WIDTH, &allocated);
             if (allocated != static_cast<GLint>(resolution))
                 throw std::runtime_error("[Terrain] No se pudo reservar el arreglo de texturas.");
             for (unsigned layer = 0; layer < 4; ++layer) {
                 const auto& m = *layers[layer];
-                const std::shared_ptr<Texture2D> maps[] = {m.texture(), m.normalMap(), m.heightMap(),
-                    m.occlusionMap(), m.specularMap(), m.opacityMap()};
+                const std::shared_ptr<Texture2D> maps[] = {m.texture(),      m.normalMap(),   m.heightMap(), m.occlusionMap(), m.specularMap(), m.opacityMap()};
                 const auto image = pixels(maps[kind], resolution, kind);
-                glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, resolution, resolution, 1,
-                                GL_RGBA, GL_UNSIGNED_BYTE, image.data());
+                glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, resolution, resolution, 1, GL_RGBA, GL_UNSIGNED_BYTE, image.data());
             }
             glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
             glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
@@ -156,8 +153,7 @@ TerrainSurface::~TerrainSurface() {
 }
 
 void TerrainSurface::bind(ShaderProgram& shader, unsigned blendUnit) const {
-    const char* names[] = {"uTerrainAlbedo", "uTerrainNormal", "uTerrainHeight",
-                           "uTerrainAO", "uTerrainSpecular", "uTerrainOpacity"};
+    const char* names[] = {"uTerrainAlbedo", "uTerrainNormal",   "uTerrainHeight", "uTerrainAO", "uTerrainSpecular", "uTerrainOpacity"};
     for (unsigned i = 0; i < arrays_.size(); ++i) {
         glActiveTexture(GL_TEXTURE0 + i);
         glBindSampler(i, 0);

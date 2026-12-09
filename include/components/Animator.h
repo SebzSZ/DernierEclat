@@ -30,12 +30,11 @@ public:
     bool isFinished() const { return state_ == PlaybackState::Finished; }
     const AnimationClip* currentClip() const;
     int currentIndex() const { return clip_; }
-    
+
 private:
     friend class Model;
     friend class Scene;
-    Animator(std::shared_ptr<const Model> model, std::shared_ptr<ModelPose> pose,
-             std::vector<GameObject::ID> nodes);
+    Animator(std::shared_ptr<const Model> model, std::shared_ptr<ModelPose> pose, std::vector<GameObject::ID> nodes);
     void advance(float dt);
     void evaluate();
     std::shared_ptr<const Model> model_;

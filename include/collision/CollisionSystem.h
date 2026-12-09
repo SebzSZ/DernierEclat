@@ -5,6 +5,7 @@
 #include <set>
 #include <utility>
 #include <vector>
+
 #include "collision/CollisionEvents.h"
 #include "collision/CollisionGeometry.h"
 #include "scene/GameObject.h"
@@ -55,10 +56,8 @@ public:
     bool intersects(const CollisionSnapshot& view, GameObject::ID first, GameObject::ID second) const;
     Contact contact(const CollisionSnapshot& view, GameObject::ID first, GameObject::ID second) const;
 
-    std::vector<GameObject::ID> overlaps(const CollisionSnapshot& view, GameObject::ID owner,
-        const WorldVolume& candidate, CollisionFilter filter = CollisionFilter::All) const;
-    std::vector<CollisionHit> contacts(const CollisionSnapshot& view, GameObject::ID owner,
-        const WorldVolume& candidate, CollisionFilter filter = CollisionFilter::Solids) const;
+    std::vector<GameObject::ID> overlaps(const CollisionSnapshot& view, GameObject::ID owner, const WorldVolume& candidate, CollisionFilter filter = CollisionFilter::All) const;
+    std::vector<CollisionHit> contacts(const CollisionSnapshot& view, GameObject::ID owner, const WorldVolume& candidate, CollisionFilter filter = CollisionFilter::Solids) const;
 
     void recordAcceptedPose(const CollisionSnapshot& view, GameObject::ID moving);
     bool confirmSolidContact(const CollisionSnapshot& view, GameObject::ID moving, GameObject::ID obstacle, const glm::vec3& probeOffset);

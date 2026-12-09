@@ -7,6 +7,7 @@
 #include <vector>
 
 #include <glm/gtc/quaternion.hpp>
+
 #include "graphics/Mesh.h"
 #include "graphics/Texture2D.h"
 
@@ -17,7 +18,10 @@ class ModelLoader;
 
 inline constexpr unsigned MaxSkinBones = 256;
 
-template<class T> struct AnimationKey { double time; T value; };
+template <class T> struct AnimationKey {
+    double time;
+    T value;
+};
 
 struct AnimationChannel {
     std::size_t node;
@@ -36,12 +40,15 @@ struct ModelNode {
     int parent = -1;
     glm::mat4 local{1}, residual{1};
     glm::vec3 position{0}, scale{1};
-    glm::quat rotation{1,0,0,0};
+    glm::quat rotation{1, 0, 0, 0};
     std::vector<std::size_t> meshes;
     std::vector<GeometryBounds> referenceBounds;
 };
 
-struct SkinBone { std::size_t node; glm::mat4 offset{1}; };
+struct SkinBone {
+    std::size_t node;
+    glm::mat4 offset{1};
+};
 
 struct ModelMesh {
     std::shared_ptr<Mesh> mesh;
@@ -61,6 +68,7 @@ public:
     const std::vector<ModelMesh>& meshes() const { return meshes_; }
     const GeometryBounds& meshReferenceBounds(std::size_t node, std::size_t mesh) const;
     GameObject& instantiate(Scene& scene, const std::string& name, std::shared_ptr<ShaderProgram> shader) const;
+
 private:
     friend class ModelLoader;
     struct ImportedMaterial {

@@ -3,9 +3,6 @@
 
 #include "scene/Transform.h"
 
-// ==============================
-// Transformaciones locales
-// ==============================
 void Transform::setPosition(const glm::vec3& value) {
     exactMatrix_ = false;
     position_ = value;
@@ -30,9 +27,6 @@ void Transform::setScale(float uniform) {
     scale_ = glm::vec3(uniform);
 }
 
-// ==============================
-// Traslación en el padre y rotación local
-// ==============================
 void Transform::translate(const glm::vec3& offset) {
     // El desplazamiento se expresa en los ejes del padre.
     setPosition(position_ + offset);
@@ -44,13 +38,11 @@ void Transform::rotate(float degrees, const glm::vec3& axis) {
     setRotation(rotation_ * delta);
 }
 
-// ==============================
-// Matrices de transformación
-// ==============================
 void Transform::setLocalMatrix(const glm::mat4& matrix) {
     importedMatrix_ = matrix;
     exactMatrix_ = true;
-    glm::vec3 skew; glm::vec4 perspective;
+    glm::vec3 skew;
+    glm::vec4 perspective;
     glm::decompose(matrix, scale_, rotation_, position_, skew, perspective);
 }
 

@@ -23,8 +23,8 @@ void ShadowMap::resize(int resolution) {
     GLuint texture = 0, framebuffer = 0;
     glGenTextures(1, &texture);
     glBindTexture(GL_TEXTURE_2D, texture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, resolution, resolution,
-                 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, resolution, resolution, 0, GL_DEPTH_COMPONENT,
+                 GL_FLOAT, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
     // El shader realiza las comparaciones de PCF sobre muestras de profundidad sin interpolar.
@@ -55,9 +55,6 @@ void ShadowMap::resize(int resolution) {
     resolution_ = resolution;
 }
 
-// ==============================
-// Escritura y lectura del mapa
-// ==============================
 void ShadowMap::begin() const {
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_);
     glViewport(0, 0, resolution_, resolution_);

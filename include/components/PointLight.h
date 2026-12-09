@@ -6,9 +6,6 @@
 #include "scene/Component.h"
 
 struct PointShadowSettings {
-    // ==============================
-    // Configuración de sombras puntuales
-    // ==============================
     bool enabled = true;
     float nearPlane = 0.1f;
     // Tolerancia mínima perpendicular al plano receptor, en unidades mundiales.
@@ -19,9 +16,6 @@ struct PointShadowSettings {
 
 class PointLight final : public Component {
 public:
-    // ==============================
-    // Propiedades de la luz puntual
-    // ==============================
     glm::vec3 color{1.0f};
     float intensity = 2.0f;
     float range = 12.0f;

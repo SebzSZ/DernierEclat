@@ -5,9 +5,6 @@
 #include "scene/Component.h"
 
 struct SpotShadowSettings {
-    // ==============================
-    // Profundidad proyectada de la luz cónica
-    // ==============================
     bool enabled = true;
     float nearPlane = 0.1f;
     // Tolerancia mínima perpendicular al plano receptor, en unidades mundiales.
@@ -18,9 +15,6 @@ struct SpotShadowSettings {
 
 class SpotLight final : public Component {
 public:
-    // ==============================
-    // Parámetros y proyección de la luz
-    // ==============================
     glm::vec3 color{1.0f};
     float intensity = 3.0f;
     float range = 15.0f;

@@ -4,9 +4,6 @@
 #include "core/Console.h"
 #include "graphics/ShadowCubeMap.h"
 
-// ==============================
-// Reserva y liberación de recursos
-// ==============================
 ShadowCubeMap::~ShadowCubeMap() {
     for (GLuint& fb : framebuffers_)
         if (fb) glDeleteFramebuffers(1, &fb);
@@ -31,8 +28,7 @@ void ShadowCubeMap::resize(int resolution) {
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, 0);
     // El canal R32F almacena distancia radial normalizada, no profundidad proyectada.
     for (int face = 0; face < 6; ++face) {
-        glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, GL_R32F,
-                     resolution, resolution, 0, GL_RED, GL_FLOAT, nullptr);
+        glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, GL_R32F, resolution, resolution, 0, GL_RED, GL_FLOAT, nullptr);
     }
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -52,8 +48,8 @@ void ShadowCubeMap::resize(int resolution) {
     bool complete = true;
     for (int face = 0; face < 6; ++face) {
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffers[face]);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                               GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, texture, 0);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X + face,
+                               texture, 0);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthBuffer);
         glDrawBuffer(GL_COLOR_ATTACHMENT0);
         glReadBuffer(GL_NONE);
@@ -83,9 +79,6 @@ void ShadowCubeMap::resize(int resolution) {
     resolution_ = resolution;
 }
 
-// ==============================
-// Escritura por cara y lectura del cubemap
-// ==============================
 void ShadowCubeMap::beginFace(unsigned int face) const {
     if (face >= 6) throw std::out_of_range("[ShadowCubeMap] Cara fuera del intervalo 0..5.");
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffers_[face]);

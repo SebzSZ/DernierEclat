@@ -1,13 +1,14 @@
-#include "graphics/CollisionDebugRenderer.h"
-#include "components/Collider.h"
-#include "scene/Scene.h"
-
 #include <cmath>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
+
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/quaternion.hpp>
+
+#include "components/Collider.h"
+#include "graphics/CollisionDebugRenderer.h"
+#include "scene/Scene.h"
 
 namespace {
     struct RestoreBindings {
@@ -38,8 +39,14 @@ namespace {
             glUseProgram(static_cast<GLuint>(program));
             glBindVertexArray(static_cast<GLuint>(vao));
             glDepthMask(depthWrite);
-            if (depthTest) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
-            if (blend) glEnable(GL_BLEND); else glDisable(GL_BLEND);
+            if (depthTest)
+                glEnable(GL_DEPTH_TEST);
+            else
+                glDisable(GL_DEPTH_TEST);
+            if (blend)
+                glEnable(GL_BLEND);
+            else
+                glDisable(GL_BLEND);
             glLineWidth(lineWidth);
         }
     };
@@ -48,8 +55,7 @@ namespace {
         std::vector<glm::vec3> result;
         result.reserve(24);
         for (unsigned corner = 0; corner < 8; ++corner) {
-            const glm::vec3 start((corner & 1) ? 1.0f : -1.0f,
-                                  (corner & 2) ? 1.0f : -1.0f,
+            const glm::vec3 start((corner & 1) ? 1.0f : -1.0f, (corner & 2) ? 1.0f : -1.0f,
                                   (corner & 4) ? 1.0f : -1.0f);
             for (unsigned axis = 0; axis < 3; ++axis) {
                 if (corner & (1u << axis)) continue;
@@ -70,25 +76,26 @@ namespace {
         const double pi = glm::pi<double>();
         const auto point = [](double latitude, double longitude) {
             const double radius = std::sin(latitude);
-            return glm::vec3(radius * std::cos(longitude), std::cos(latitude),
-                             radius * std::sin(longitude));
+            return glm::vec3(radius * std::cos(longitude), std::cos(latitude), radius * std::sin(longitude));
         };
         std::vector<glm::vec3> result;
         result.reserve(2 * (Meridians * LatitudeSteps + (ParallelSteps - 1) * CircleSegments));
         for (unsigned meridian = 0; meridian < Meridians; ++meridian) {
             const double longitude = 2.0 * pi * meridian / Meridians;
             for (unsigned step = 0; step < LatitudeSteps; ++step) {
-                result.push_back(step == 0 ? glm::vec3(0, 1, 0) :
-                    point(pi * step / LatitudeSteps, longitude));
-                result.push_back(step + 1 == LatitudeSteps ? glm::vec3(0, -1, 0) :
-                    point(pi * (step + 1) / LatitudeSteps, longitude));
+                result.push_back(step == 0 ? glm::vec3(0, 1, 0)
+                                           : point(pi * step / LatitudeSteps, longitude));
+                result.push_back(step + 1 == LatitudeSteps
+                                     ? glm::vec3(0, -1, 0)
+                                     : point(pi * (step + 1) / LatitudeSteps, longitude));
             }
         }
         for (unsigned parallel = 1; parallel < ParallelSteps; ++parallel) {
             const double latitude = pi * parallel / ParallelSteps;
             for (unsigned segment = 0; segment < CircleSegments; ++segment) {
                 result.push_back(point(latitude, 2.0 * pi * segment / CircleSegments));
-                result.push_back(point(latitude, 2.0 * pi * ((segment + 1) % CircleSegments) / CircleSegments));
+                result.push_back(
+                    point(latitude, 2.0 * pi * ((segment + 1) % CircleSegments) / CircleSegments));
             }
         }
         return result;
@@ -97,26 +104,29 @@ namespace {
     glm::mat4 volumeMatrix(const WorldVolume& volume) {
         // Solo parametriza el volumen mundial ya detectado. No usa el Transform
         // del objeto, la geometría del modelo ni una segunda generación de límites.
-        return std::visit([](const auto& shape) {
-            using T = std::decay_t<decltype(shape)>;
-            glm::dmat4 result(1.0);
-            if constexpr (std::is_same_v<T, AABB>) {
-                const auto center = (glm::dvec3(shape.min) + glm::dvec3(shape.max)) * 0.5;
-                const auto half = (glm::dvec3(shape.max) - glm::dvec3(shape.min)) * 0.5;
-                for (int axis = 0; axis < 3; ++axis) result[axis][axis] = half[axis];
-                result[3] = glm::dvec4(center, 1.0);
-            } else if constexpr (std::is_same_v<T, SBB>) {
-                for (int axis = 0; axis < 3; ++axis) result[axis][axis] = shape.radius;
-                result[3] = glm::dvec4(shape.center, 1.0);
-            } else {
-                // Misma normalización de orientación que CollisionQueries.
-                const auto axes = glm::mat3_cast(glm::normalize(glm::dquat(shape.orientation)));
-                for (int axis = 0; axis < 3; ++axis)
-                    result[axis] = glm::dvec4(axes[axis] * static_cast<double>(shape.halfExtents[axis]), 0.0);
-                result[3] = glm::dvec4(shape.center, 1.0);
-            }
-            return glm::mat4(result);
-        }, volume);
+        return std::visit(
+            [](const auto& shape) {
+                using T = std::decay_t<decltype(shape)>;
+                glm::dmat4 result(1.0);
+                if constexpr (std::is_same_v<T, AABB>) {
+                    const auto center = (glm::dvec3(shape.min) + glm::dvec3(shape.max)) * 0.5;
+                    const auto half = (glm::dvec3(shape.max) - glm::dvec3(shape.min)) * 0.5;
+                    for (int axis = 0; axis < 3; ++axis) result[axis][axis] = half[axis];
+                    result[3] = glm::dvec4(center, 1.0);
+                } else if constexpr (std::is_same_v<T, SBB>) {
+                    for (int axis = 0; axis < 3; ++axis) result[axis][axis] = shape.radius;
+                    result[3] = glm::dvec4(shape.center, 1.0);
+                } else {
+                    // Misma normalización de orientación que CollisionQueries.
+                    const auto axes = glm::mat3_cast(glm::normalize(glm::dquat(shape.orientation)));
+                    for (int axis = 0; axis < 3; ++axis)
+                        result[axis] =
+                            glm::dvec4(axes[axis] * static_cast<double>(shape.halfExtents[axis]), 0.0);
+                    result[3] = glm::dvec4(shape.center, 1.0);
+                }
+                return glm::mat4(result);
+            },
+            volume);
     }
 }
 
@@ -128,14 +138,16 @@ CollisionDebugRenderer::Lines::~Lines() {
 void CollisionDebugRenderer::Lines::upload(const std::vector<glm::vec3>& vertices) {
     glGenVertexArrays(1, &vao);
     glGenBuffers(1, &vbo);
-    if (!vao || !vbo) throw std::runtime_error("[CollisionDebug] No se pudieron crear los buffers de lineas.");
+    if (!vao || !vbo)
+        throw std::runtime_error("[CollisionDebug] No se pudieron crear los buffers de lineas.");
     glBindVertexArray(vao);
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
     const auto bytes = static_cast<GLsizeiptr>(vertices.size() * sizeof(glm::vec3));
     glBufferData(GL_ARRAY_BUFFER, bytes, vertices.data(), GL_STATIC_DRAW);
     GLint64 allocated = 0;
     glGetBufferParameteri64v(GL_ARRAY_BUFFER, GL_BUFFER_SIZE, &allocated);
-    if (allocated != bytes) throw std::runtime_error("[CollisionDebug] Fallo al reservar la geometria de lineas.");
+    if (allocated != bytes)
+        throw std::runtime_error("[CollisionDebug] Fallo al reservar la geometria de lineas.");
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), nullptr);
     count = static_cast<GLsizei>(vertices.size());
@@ -150,7 +162,8 @@ void CollisionDebugRenderer::Lines::swap(Lines& other) noexcept {
 void CollisionDebugRenderer::initialize(const std::filesystem::path& assets) {
     if (shader_) throw std::logic_error("[CollisionDebug] initialize ya se ejecuto.");
     RestoreBindings restore;
-    auto shader = std::make_unique<ShaderProgram>(assets / "shaders/collision.vert", assets / "shaders/collision.frag");
+    auto shader =
+        std::make_unique<ShaderProgram>(assets / "shaders/collision.vert", assets / "shaders/collision.frag");
     Lines box, sphere;
     box.upload(boxLines());
     sphere.upload(sphereLines());

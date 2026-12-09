@@ -16,14 +16,12 @@ namespace {
 
     Box asBox(const AABB& box) {
         const glm::dvec3 minimum(box.min), maximum(box.max);
-        return {(minimum + maximum) * 0.5,
-                (maximum - minimum) * 0.5, glm::dmat3(1.0)};
+        return {(minimum + maximum) * 0.5, (maximum - minimum) * 0.5, glm::dmat3(1.0)};
     }
 
     Box asBox(const OBB& box) {
         const auto rotation = glm::normalize(glm::dquat(box.orientation));
-        return {glm::dvec3(box.center), glm::dvec3(box.halfExtents),
-                glm::mat3_cast(rotation)};
+        return {glm::dvec3(box.center), glm::dvec3(box.halfExtents), glm::mat3_cast(rotation)};
     }
 
     void setContact(Contact& result, double penetration, const glm::dvec3& normal) {
@@ -128,21 +126,18 @@ namespace {
             }
         }
         const auto displacement = b.center - a.center;
-        const glm::dvec3 translation(
-            glm::dot(displacement, a.axes[0]),
-            glm::dot(displacement, a.axes[1]),
-            glm::dot(displacement, a.axes[2]));
+        const glm::dvec3 translation(glm::dot(displacement, a.axes[0]), glm::dot(displacement, a.axes[1]),
+                                     glm::dot(displacement, a.axes[2]));
 
         double bestDepth = std::numeric_limits<double>::infinity();
         glm::dvec3 bestNormal(1.0, 0.0, 0.0);
-        const auto testAxis = [&](const glm::dvec3& axis, double offset,
-                                  double radiusA, double radiusB) {
+        const auto testAxis = [&](const glm::dvec3& axis, double offset, double radiusA, double radiusB) {
             const double lengthSquared = glm::dot(axis, axis);
             const double depth = radiusA + radiusB - std::abs(offset);
             // Equivale a depth < -tolerancia * longitud. La forma cuadrada
             // evita raices en la consulta booleana y comparte su criterio.
-            if (depth < 0.0 && depth * depth >
-                LinearTolerance * LinearTolerance * lengthSquared) return false;
+            if (depth < 0.0 && depth * depth > LinearTolerance * LinearTolerance * lengthSquared)
+                return false;
             if (result) {
                 const double axisLength = std::sqrt(lengthSquared);
                 const double normalizedDepth = depth / axisLength;
@@ -156,36 +151,33 @@ namespace {
 
         // Tres ejes de A.
         for (int i = 0; i < 3; ++i) {
-            const double radiusB = b.halfExtents[0] * absoluteRotation[i][0]
-                + b.halfExtents[1] * absoluteRotation[i][1]
-                + b.halfExtents[2] * absoluteRotation[i][2];
-            if (!testAxis(a.axes[i], translation[i], a.halfExtents[i], radiusB))
-                return false;
+            const double radiusB = b.halfExtents[0] * absoluteRotation[i][0] +
+                                   b.halfExtents[1] * absoluteRotation[i][1] +
+                                   b.halfExtents[2] * absoluteRotation[i][2];
+            if (!testAxis(a.axes[i], translation[i], a.halfExtents[i], radiusB)) return false;
         }
         // Tres ejes de B.
         for (int j = 0; j < 3; ++j) {
-            const double radiusA = a.halfExtents[0] * absoluteRotation[0][j]
-                + a.halfExtents[1] * absoluteRotation[1][j]
-                + a.halfExtents[2] * absoluteRotation[2][j];
-            const double offset = translation[0] * rotation[0][j]
-                + translation[1] * rotation[1][j]
-                + translation[2] * rotation[2][j];
+            const double radiusA = a.halfExtents[0] * absoluteRotation[0][j] +
+                                   a.halfExtents[1] * absoluteRotation[1][j] +
+                                   a.halfExtents[2] * absoluteRotation[2][j];
+            const double offset = translation[0] * rotation[0][j] + translation[1] * rotation[1][j] +
+                                  translation[2] * rotation[2][j];
             if (!testAxis(b.axes[j], offset, radiusA, b.halfExtents[j])) return false;
         }
-        // Nueve ejes Ai x Bj: mismas proyecciones SAT que el original,
-        // agrupadas por indices ciclicos en lugar de nueve bloques copiados.
+        // Nueve ejes cruzados Ai x Bj, agrupados por indices ciclicos.
         for (int i = 0; i < 3; ++i) {
             const int nextI = (i + 1) % 3, lastI = (i + 2) % 3;
             for (int j = 0; j < 3; ++j) {
                 const auto axis = glm::cross(a.axes[i], b.axes[j]);
                 if (glm::dot(axis, axis) < AxisTolerance * AxisTolerance) continue;
                 const int nextJ = (j + 1) % 3, lastJ = (j + 2) % 3;
-                const double radiusA = a.halfExtents[nextI] * absoluteRotation[lastI][j]
-                    + a.halfExtents[lastI] * absoluteRotation[nextI][j];
-                const double radiusB = b.halfExtents[nextJ] * absoluteRotation[i][lastJ]
-                    + b.halfExtents[lastJ] * absoluteRotation[i][nextJ];
-                const double offset = translation[lastI] * rotation[nextI][j]
-                    - translation[nextI] * rotation[lastI][j];
+                const double radiusA = a.halfExtents[nextI] * absoluteRotation[lastI][j] +
+                                       a.halfExtents[lastI] * absoluteRotation[nextI][j];
+                const double radiusB = b.halfExtents[nextJ] * absoluteRotation[i][lastJ] +
+                                       b.halfExtents[lastJ] * absoluteRotation[i][nextJ];
+                const double offset =
+                    translation[lastI] * rotation[nextI][j] - translation[nextI] * rotation[lastI][j];
                 if (!testAxis(axis, offset, radiusA, radiusB)) return false;
             }
         }
@@ -210,16 +202,12 @@ namespace {
 
 namespace Collision {
     bool intersects(const WorldVolume& first, const WorldVolume& second) {
-        return std::visit([](const auto& a, const auto& b) {
-            return query(a, b, nullptr);
-        }, first, second);
+        return std::visit([](const auto& a, const auto& b) { return query(a, b, nullptr); }, first, second);
     }
 
     Contact contact(const WorldVolume& first, const WorldVolume& second) {
         Contact result;
-        std::visit([&](const auto& a, const auto& b) {
-            return query(a, b, &result);
-        }, first, second);
+        std::visit([&](const auto& a, const auto& b) { return query(a, b, &result); }, first, second);
         return result;
     }
 }

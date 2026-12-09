@@ -10,41 +10,37 @@
 #include "graphics/Texture2D.h"
 
 Texture2D::Texture2D(const std::filesystem::path& path, TextureColorSpace space) {
-    std::ifstream file(path,std::ios::binary);
-    if (!file)
-        throw LoadError("[Texture] No se pudo abrir: " + path.u8string());
-    const std::vector<unsigned char> bytes{std::istreambuf_iterator<char>(file),{}};
-    decode(bytes.data(),bytes.size(),space);
+    std::ifstream file(path, std::ios::binary);
+    if (!file) throw LoadError("[Texture] No se pudo abrir: " + path.u8string());
+    const std::vector<unsigned char> bytes{std::istreambuf_iterator<char>(file), {}};
+    decode(bytes.data(), bytes.size(), space);
 }
-Texture2D::Texture2D(const unsigned char* bytes,std::size_t size,TextureColorSpace space) { decode(bytes,size,space); }
-Texture2D::Texture2D(unsigned w,unsigned h,const unsigned char* rgba,TextureColorSpace space) { upload(w,h,rgba,space); }
-void Texture2D::decode(const unsigned char* bytes,std::size_t size,TextureColorSpace space) {
+Texture2D::Texture2D(const unsigned char* bytes, std::size_t size, TextureColorSpace space) {
+    decode(bytes, size, space);
+}
+Texture2D::Texture2D(unsigned w, unsigned h, const unsigned char* rgba, TextureColorSpace space) {
+    upload(w, h, rgba, space);
+}
+void Texture2D::decode(const unsigned char* bytes, std::size_t size, TextureColorSpace space) {
     if (!bytes || !size || size > static_cast<std::size_t>(std::numeric_limits<int>::max()))
         throw LoadError("[Texture] Imagen ausente, vacía o demasiado grande.");
 
     int w = 0, h = 0, c = 0;
     using Pixels = std::unique_ptr<stbi_uc, decltype(&stbi_image_free)>;
     Pixels pixels(stbi_load_from_memory(bytes, static_cast<int>(size), &w, &h, &c, 4), stbi_image_free);
-    if (!pixels)
-        throw LoadError("[Texture] Imagen no decodificable.");
-    upload(static_cast<unsigned>(w),static_cast<unsigned>(h),pixels.get(),space);
+    if (!pixels) throw LoadError("[Texture] Imagen no decodificable.");
+    upload(static_cast<unsigned>(w), static_cast<unsigned>(h), pixels.get(), space);
 }
 
-void Texture2D::upload(
-    unsigned w,
-    unsigned h,
-    const unsigned char* rgba,
-    TextureColorSpace space) {
+void Texture2D::upload(unsigned w, unsigned h, const unsigned char* rgba, TextureColorSpace space) {
     if (!rgba || !w || !h) {
         throw LoadError("[Texture] Imagen RGBA sin datos o dimensiones.");
     }
 
     GLint maxSize = 0;
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxSize);
-    if (w > static_cast<unsigned>(maxSize) ||
-        h > static_cast<unsigned>(maxSize)) {
-        throw std::runtime_error(
-            "[Texture] Dimensiones fuera de la capacidad GPU.");
+    if (w > static_cast<unsigned>(maxSize) || h > static_cast<unsigned>(maxSize)) {
+        throw std::runtime_error("[Texture] Dimensiones fuera de la capacidad GPU.");
     }
 
     const auto pixelBytes = static_cast<std::size_t>(w) * h * 4;
@@ -74,34 +70,20 @@ void Texture2D::upload(
     glBindTexture(GL_TEXTURE_2D, texture_);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
-    const GLint internalFormat =
-        space == TextureColorSpace::sRGB ? GL_SRGB8_ALPHA8 : GL_RGBA8;
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        internalFormat,
-        static_cast<GLsizei>(w),
-        static_cast<GLsizei>(h),
-        0,
-        GL_RGBA,
-        GL_UNSIGNED_BYTE,
-        pixels.data());
+    const GLint internalFormat = space == TextureColorSpace::sRGB ? GL_SRGB8_ALPHA8 : GL_RGBA8;
+    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, static_cast<GLsizei>(w), static_cast<GLsizei>(h), 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
 
     glGenerateMipmap(GL_TEXTURE_2D);
-    glTexParameteri(
-        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 
     GLint uploadedWidth = 0;
-    glGetTexLevelParameteriv(
-        GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &uploadedWidth);
+    glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &uploadedWidth);
 
     glPixelStorei(GL_UNPACK_ALIGNMENT, previousUnpackAlignment);
-    glBindTexture(
-        GL_TEXTURE_2D,
-        static_cast<GLuint>(previousTexture));
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previousTexture));
 
     if (uploadedWidth != static_cast<GLint>(w)) {
         glDeleteTextures(1, &texture_);
@@ -110,7 +92,10 @@ void Texture2D::upload(
     }
 }
 
-Texture2D::~Texture2D() { glDeleteTextures(1,&texture_); }
+Texture2D::~Texture2D() {
+    glDeleteTextures(1, &texture_);
+}
 void Texture2D::bind(unsigned unit) const {
-    glActiveTexture(GL_TEXTURE0+unit); glBindTexture(GL_TEXTURE_2D,texture_);
+    glActiveTexture(GL_TEXTURE0 + unit);
+    glBindTexture(GL_TEXTURE_2D, texture_);
 }

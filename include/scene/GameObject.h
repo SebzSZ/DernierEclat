@@ -16,9 +16,6 @@ class Model;
 
 class GameObject {
 public:
-    // ==============================
-    // Identidad y acceso al objeto
-    // ==============================
     using ID = std::uint64_t;
     ID id() const { return id_; }
 
@@ -34,9 +31,6 @@ public:
     GameObject* parent() const { return parent_; }
     glm::mat4 geometryLocalMatrix() const;
 
-    // ==============================
-    // Jerarquía y estado
-    // ==============================
     // Conserva la transformación local al cambiar de padre; la transformación
     // mundial puede cambiar. No admite ciclos ni padres de otra escena.
     void setParent(GameObject* parent);
@@ -46,36 +40,26 @@ public:
     bool isActiveInHierarchy() const;
     bool isPendingDestroy() const { return pendingDestroy_; }
 
-    // ==============================
-    // Componentes
-    // ==============================
-    // Recibe la propiedad de un componente construido por una fábrica.
     Component& addComponent(std::unique_ptr<Component> component);
 
-    // Construye y adjunta el componente cuando su tipo concreto es visible.
-    template<class T, class... Args> T& addComponent(Args&&... args) {
+    template <class T, class... Args> T& addComponent(Args&&... args) {
         static_assert(std::is_base_of<Component, T>::value, "T debe heredar de Component");
-        if (pendingDestroy_)
-            throw std::logic_error("[GameObject] El objeto esta pendiente de destruccion");
+        if (pendingDestroy_) throw std::logic_error("[GameObject] El objeto esta pendiente de destruccion");
         auto component = std::make_unique<T>(std::forward<Args>(args)...);
         T& result = *component;
         addComponent(std::move(component));
         return result;
     }
     // Devuelve la primera coincidencia compatible, aunque esté deshabilitada.
-    template<class T> T* getComponent() {
+    template <class T> T* getComponent() {
         static_assert(std::is_base_of<Component, T>::value, "[GameObject] T debe heredar de Component");
         for (auto& c : components_) {
-            if (auto match = dynamic_cast<T*>(c.get()))
-                return match;
+            if (auto match = dynamic_cast<T*>(c.get())) return match;
         }
         return nullptr;
     }
 
 private:
-    // ==============================
-    // Estado interno
-    // ==============================
     friend class Scene;
     friend class Model;
     std::shared_ptr<const Model> geometryModel_;

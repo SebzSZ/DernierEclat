@@ -12,10 +12,6 @@
 
 class MeshRenderer final : public Component {
 public:
-    // ==============================
-    // Geometría compartida
-    // ==============================
-    // Renderiza un Mesh compartido entre una o más instancias.
     explicit MeshRenderer(std::shared_ptr<Mesh> mesh) : mesh_(std::move(mesh)) {
         if (!mesh_)
             throw std::invalid_argument("[MeshRenderer] Se requiere una malla.");
@@ -30,7 +26,6 @@ public:
 
 private:
     friend class Model;
-    // Varios objetos pueden compartir una misma geometría en GPU.
     std::shared_ptr<Mesh> mesh_;
     bool castsShadow_ = true;
     std::shared_ptr<const Model> model_;

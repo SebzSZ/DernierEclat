@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <vector>
+
 #include "collision/CollisionGeometry.h"
 #include "scene/Component.h"
 

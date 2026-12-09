@@ -5,9 +5,6 @@
 #include "graphics/Primitives.h"
 
 namespace {
-    // ==============================
-    // Generación de geometría en CPU
-    // ==============================
     void addFace(MeshData& data, glm::vec3 center, glm::vec3 right, glm::vec3 up, glm::vec3 normal) {
         const auto first = static_cast<std::uint32_t>(data.vertices.size());
         data.vertices.push_back({center - right * 0.5f - up * 0.5f, normal, {0, 0}});
@@ -62,8 +59,10 @@ namespace {
 
 MeshData Primitives::create(PrimitiveType type, unsigned slices, unsigned stacks) {
     switch (type) {
-    case PrimitiveType::Cube: return cube();
-    case PrimitiveType::Sphere: return sphere(slices, stacks);
+    case PrimitiveType::Cube:
+        return cube();
+    case PrimitiveType::Sphere:
+        return sphere(slices, stacks);
     case PrimitiveType::Plane: {
         MeshData data;
         addFace(data, {0, 0, 0}, {1, 0, 0}, {0, 0, -1}, {0, 1, 0});

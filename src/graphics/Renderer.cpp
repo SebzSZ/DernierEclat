@@ -25,11 +25,7 @@ namespace {
     constexpr unsigned int TextureUnitCount = TerrainBlendUnit + 1;
     static_assert(TextureUnitCount <= 16, "Terreno y sombras deben caber en OpenGL 3.3.");
 
-    // ==============================
-    // Selección de luces, emisores de sombras y limpieza del estado
-    // ==============================
-    template<class T>
-    std::vector<T*> collectLights(Scene& scene, std::size_t maximum, const char* name) {
+    template <class T> std::vector<T*> collectLights(Scene& scene, std::size_t maximum, const char* name) {
         std::vector<T*> result;
 
         for (const auto& entry : scene.objects()) {
@@ -48,34 +44,30 @@ namespace {
     }
 
     void bindSurface(const Material& material, ShaderProgram& shader, bool hasUV) {
+        shader.setVector2("uTiling", material.tiling());
+        shader.setInt("uAlphaMask", material.alphaMode() == AlphaMode::Mask ? 1 : 0);
+        shader.setInt("uAlphaBlend", material.alphaMode() == AlphaMode::Blend ? 1 : 0);
+        shader.setFloat("uAlphaCutoff", material.alphaCutoff());
+        shader.setFloat("uOpacity", material.opacity());
+
         if (material.terrainSurface()) {
             if (!hasUV) throw std::logic_error("[Terrain] Se requieren UV de superficie 0..1.");
-            shader.setVector2("uTiling", material.tiling());
-            shader.setInt("uAlphaMask", material.alphaMode() == AlphaMode::Mask ? 1 : 0);
-            shader.setInt("uAlphaBlend", material.alphaMode() == AlphaMode::Blend ? 1 : 0);
-            shader.setFloat("uAlphaCutoff", material.alphaCutoff());
-            shader.setFloat("uOpacity", material.opacity());
             material.terrainSurface()->bind(shader, TerrainBlendUnit);
             return;
         }
-        shader.setInt("uAlbedo",0);
-        shader.setVector2("uTiling",material.tiling());
-        shader.setInt("uAlphaMask",material.alphaMode()==AlphaMode::Mask?1:0);
-        shader.setInt("uAlphaBlend",material.alphaMode() == AlphaMode::Blend ? 1 : 0);
-        shader.setFloat("uOpacity", material.opacity());
-        shader.setInt("uOpacityMap", ReservedOpacityUnit);
 
+        shader.setInt("uAlbedo", 0);
+        shader.setInt("uOpacityMap", ReservedOpacityUnit);
         const auto& opacityMap = material.opacityMap();
         const bool hasOpacityMap = hasUV && opacityMap && !opacityMap->isMissing();
         shader.setInt("uHasOpacityMap", hasOpacityMap ? 1 : 0);
-
         if (hasOpacityMap) {
             opacityMap->bind(ReservedOpacityUnit);
         } else {
             glActiveTexture(GL_TEXTURE0 + ReservedOpacityUnit);
             glBindTexture(GL_TEXTURE_2D, 0);
         }
-        shader.setFloat("uAlphaCutoff",material.alphaCutoff());
+
         shader.setInt("uHasUV", hasUV ? 1 : 0);
         shader.setInt("uHasTexture", hasUV && material.texture() ? 1 : 0);
         if (hasUV && material.texture()) {
@@ -130,38 +122,22 @@ namespace {
         }
     };
 
-    void uploadDirectionalLight(
-        ShaderProgram& shader,
-        const DirectionalLight* light,
-        bool shadowsEnabled,
-        const glm::mat4& lightSpace) {
+    void uploadDirectionalLight(ShaderProgram& shader, const DirectionalLight* light, bool shadowsEnabled,
+                                const glm::mat4& lightSpace) {
         shader.setFloat("uAmbient", light ? light->ambient : 0.12f);
         shader.setInt("uDirectionalEnabled", light ? 1 : 0);
         shader.setInt("uDirectionalShadows", shadowsEnabled ? 1 : 0);
         shader.setMatrix4("uDirectionalSpace", lightSpace);
         shader.setMatrix4("uDirectionalInverse", glm::inverse(lightSpace));
         shader.setFloat("uDirectionalWidth", light ? 2.0f * light->shadows.halfExtent : 1.0f);
-        shader.setVector3(
-            "uDirectionalDirection",
-            light ? light->direction() : glm::vec3(0, -1, 0));
-        shader.setVector3(
-            "uDirectionalColor",
-            light ? light->color : glm::vec3(1));
-        shader.setFloat(
-            "uDirectionalIntensity",
-            light ? light->intensity : 0.0f);
-        shader.setFloat(
-            "uDirectionalMinimumBias",
-            light ? light->shadows.minimumBias : 0.0f);
-        shader.setFloat(
-            "uDirectionalTexelBias",
-            light ? light->shadows.texelBias : 0.0f);
+        shader.setVector3("uDirectionalDirection", light ? light->direction() : glm::vec3(0, -1, 0));
+        shader.setVector3("uDirectionalColor", light ? light->color : glm::vec3(1));
+        shader.setFloat("uDirectionalIntensity", light ? light->intensity : 0.0f);
+        shader.setFloat("uDirectionalMinimumBias", light ? light->shadows.minimumBias : 0.0f);
+        shader.setFloat("uDirectionalTexelBias", light ? light->shadows.texelBias : 0.0f);
     }
 
-    void uploadPointLight(
-        ShaderProgram& shader,
-        std::size_t index,
-        const PointLight& light) {
+    void uploadPointLight(ShaderProgram& shader, std::size_t index, const PointLight& light) {
         const auto prefix = "uPoints[" + std::to_string(index) + "].";
 
         shader.setVector3(prefix + "position", light.position());
@@ -173,11 +149,8 @@ namespace {
         shader.setFloat(prefix + "texelBias", light.shadows.texelBias);
     }
 
-    void uploadSpotLight(
-        ShaderProgram& shader,
-        std::size_t index,
-        const SpotLight& light,
-        const glm::mat4& lightSpace) {
+    void uploadSpotLight(ShaderProgram& shader, std::size_t index, const SpotLight& light,
+                         const glm::mat4& lightSpace) {
         const auto prefix = "uSpots[" + std::to_string(index) + "].";
 
         shader.setVector3(prefix + "position", light.position());
@@ -193,30 +166,18 @@ namespace {
         shader.setFloat(prefix + "minimumBias", light.shadows.minimumBias);
         shader.setFloat(prefix + "texelBias", light.shadows.texelBias);
 
-        shader.setMatrix4(
-            "uSpotSpace[" + std::to_string(index) + "]",
-            lightSpace);
+        shader.setMatrix4("uSpotSpace[" + std::to_string(index) + "]", lightSpace);
     }
 
     void bindDetailMaps(const Material& material, ShaderProgram& shader) {
-        const std::shared_ptr<Texture2D> maps[] = {
-            material.normalMap(),
-            material.heightMap(),
-            material.occlusionMap(),
-            material.specularMap()
-        };
-        const char* samplers[] = {
-            "uNormalMap", "uHeightMap", "uOcclusionMap", "uSpecularMap"
-        };
-        const char* enabled[] = {
-            "uHasNormal", "uHasHeight", "uHasOcclusion", "uHasSpecular"
-        };
+        const std::shared_ptr<Texture2D> maps[] = {material.normalMap(), material.heightMap(),
+                                                   material.occlusionMap(), material.specularMap()};
+        const char* samplers[] = {"uNormalMap", "uHeightMap", "uOcclusionMap", "uSpecularMap"};
+        const char* enabled[] = {"uHasNormal", "uHasHeight", "uHasOcclusion", "uHasSpecular"};
 
         for (unsigned i = 0; i < 4; ++i) {
             shader.setInt(samplers[i], static_cast<int>(i + 1));
-            shader.setInt(
-                enabled[i],
-                maps[i] && !maps[i]->isMissing() ? 1 : 0);
+            shader.setInt(enabled[i], maps[i] && !maps[i]->isMissing() ? 1 : 0);
 
             if (maps[i]) {
                 maps[i]->bind(i + 1);
@@ -239,9 +200,6 @@ Renderer::~Renderer() {
     if (dummyDepthCube_) glDeleteTextures(1, &dummyDepthCube_);
 }
 
-// ==============================
-// Recursos para las pasadas de sombras
-// ==============================
 void Renderer::initialize(const std::filesystem::path& assets) {
     GLint fragmentTextureUnits = 0;
     glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &fragmentTextureUnits);
@@ -250,17 +208,11 @@ void Renderer::initialize(const std::filesystem::path& assets) {
             "[Renderer] La GPU no tiene suficientes unidades de textura para las sombras.");
     }
 
-    depthShader_ = std::make_unique<ShaderProgram>(
-        assets / "shaders/shadow.vert",
-        assets / "shaders/shadow.frag");
-    pointDepthShader_ = std::make_unique<ShaderProgram>(
-        assets / "shaders/point_shadow.vert",
-        assets / "shaders/point_shadow.frag");
+    depthShader_ = std::make_unique<ShaderProgram>(assets / "shaders/shadow.vert", assets / "shaders/shadow.frag");
+    pointDepthShader_ = std::make_unique<ShaderProgram>(assets / "shaders/point_shadow.vert", assets / "shaders/point_shadow.frag");
 
-    terrainDepthShader_ = std::make_unique<ShaderProgram>(
-        assets / "shaders/shadow.vert", assets / "shaders/shadow.frag", ShaderVariant::Terrain);
-    terrainPointDepthShader_ = std::make_unique<ShaderProgram>(
-        assets / "shaders/point_shadow.vert", assets / "shaders/point_shadow.frag", ShaderVariant::Terrain);
+    terrainDepthShader_ = std::make_unique<ShaderProgram>(assets / "shaders/shadow.vert", assets / "shaders/shadow.frag", ShaderVariant::Terrain);
+    terrainPointDepthShader_ = std::make_unique<ShaderProgram>(assets / "shaders/point_shadow.vert", assets / "shaders/point_shadow.frag", ShaderVariant::Terrain);
 
     // Mantiene mapas válidos cuando una sombra está desactivada. El valor 1 representa
     // la profundidad máxima; cada sampler conserva su unidad y su tipo de textura.
@@ -268,9 +220,7 @@ void Renderer::initialize(const std::filesystem::path& assets) {
 
     glGenTextures(1, &dummyDepth2D_);
     glBindTexture(GL_TEXTURE_2D, dummyDepth2D_);
-    glTexImage2D(
-        GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, 1, 1, 0,
-        GL_DEPTH_COMPONENT, GL_FLOAT, &clearDepth);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, 1, 1, 0, GL_DEPTH_COMPONENT, GL_FLOAT, &clearDepth);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glBindTexture(GL_TEXTURE_2D, 0);
@@ -280,33 +230,23 @@ void Renderer::initialize(const std::filesystem::path& assets) {
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_BASE_LEVEL, 0);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, 0);
     for (int face = 0; face < 6; ++face) {
-        glTexImage2D(
-            GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, GL_R32F, 1, 1, 0,
-            GL_RED, GL_FLOAT, &clearDepth);
+        glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, GL_R32F, 1, 1, 0, GL_RED, GL_FLOAT,&clearDepth);
     }
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
-    skyboxShader_ = std::make_unique<ShaderProgram>(
-        assets / "shaders/skybox.vert", assets / "shaders/skybox.frag");
+    skyboxShader_ = std::make_unique<ShaderProgram>(assets / "shaders/skybox.vert", assets / "shaders/skybox.frag");
     skyboxMesh_ = std::make_unique<Mesh>(Primitives::create(PrimitiveType::Cube));
     collisionDebug_.initialize(assets);
 }
 
 void Renderer::render(Scene& scene, const Camera& camera, int width, int height, int x, int y) {
-    // ==============================
-    // Validación y preparación del fotograma
-    // ==============================
     if (width <= 0 || height <= 0) return;
-    if (!depthShader_ || !pointDepthShader_)
-        throw std::logic_error("[Renderer] Falta initialize.");
+    if (!depthShader_ || !pointDepthShader_) throw std::logic_error("[Renderer] Falta initialize.");
 
-    auto directionals = collectLights<DirectionalLight>(
-        scene, LightingSettings::MaxDirectionalLights, "DirectionalLight");
-    auto points = collectLights<PointLight>(
-        scene, LightingSettings::MaxPointLights, "PointLight");
-    auto spots = collectLights<SpotLight>(
-        scene, LightingSettings::MaxSpotLights, "SpotLight");
+    auto directionals = collectLights<DirectionalLight>(scene, LightingSettings::MaxDirectionalLights, "DirectionalLight");
+    auto points = collectLights<PointLight>(scene, LightingSettings::MaxPointLights, "PointLight");
+    auto spots = collectLights<SpotLight>(scene, LightingSettings::MaxSpotLights, "SpotLight");
 
     auto* directional = directionals.empty() ? nullptr : directionals.front();
 
@@ -328,44 +268,35 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height,
     }
     glActiveTexture(GL_TEXTURE0);
 
-    // ==============================
-    // Generación de mapas de sombras
-    // ==============================
     const bool directionalShadow = directional && directional->shadows.enabled;
 
     const glm::mat4 directionalSpace = directionalShadow ? directional->lightSpaceMatrix(lighting_.resolution) : glm::mat4(1.0f);
 
     std::vector<glm::mat4> spotSpaces(spots.size(), glm::mat4(1.0f));
     for (std::size_t i = 0; i < spots.size(); ++i) {
-        if (spots[i]->shadows.enabled)
-            spotSpaces[i] = spots[i]->lightSpaceMatrix();
+        if (spots[i]->shadows.enabled) spotSpaces[i] = spots[i]->lightSpaceMatrix();
     }
 
     // Direccional y spotlight comparten la pasada de profundidad proyectada;
     // cambia la matriz de proyección. El bias de comparación se aplica en lit.frag.
-    auto renderProjectedShadow =
-        [&](ShadowMap& map, const glm::mat4& matrix) {
-            map.resize(lighting_.resolution);
-            map.begin();
-            depthShader_->use();
-            depthShader_->setMatrix4("uLightSpace", matrix);
-            terrainDepthShader_->use();
-            terrainDepthShader_->setMatrix4("uLightSpace", matrix);
-            drawCasters(scene, *depthShader_, *terrainDepthShader_);
-        };
+    auto renderProjectedShadow = [&](ShadowMap& map, const glm::mat4& matrix) {
+        map.resize(lighting_.resolution);
+        map.begin();
+        depthShader_->use();
+        depthShader_->setMatrix4("uLightSpace", matrix);
+        terrainDepthShader_->use();
+        terrainDepthShader_->setMatrix4("uLightSpace", matrix);
+        drawCasters(scene, *depthShader_, *terrainDepthShader_);
+    };
 
     if (directionalShadow) {
-        renderProjectedShadow(
-            directionalMaps_[0],
-            directionalSpace);
+        renderProjectedShadow(directionalMaps_[0], directionalSpace);
     }
 
     for (std::size_t i = 0; i < spots.size(); ++i) {
         if (!spots[i]->shadows.enabled) continue;
 
-        renderProjectedShadow(
-            spotMaps_[i],
-            spotSpaces[i]);
+        renderProjectedShadow(spotMaps_[i], spotSpaces[i]);
     }
 
     for (std::size_t i = 0; i < points.size(); ++i) {
@@ -393,9 +324,6 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height,
         }
     }
 
-    // ==============================
-    // Vinculación de mapas para iluminación
-    // ==============================
     // Convención: 0..4 = albedo y mapas de detalle, 5 = opacidad, 6 = sombra direccional,
     // 7..10 = spotlight, 11..14 = puntuales. Terrain usa arreglos en 0..5
     // y blend map en 15; las unidades de sombras no cambian.
@@ -407,8 +335,7 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height,
     }
 
     for (std::size_t i = 0; i < LightingSettings::MaxSpotLights; ++i) {
-        const unsigned int unit =
-            SpotShadowBaseUnit + static_cast<unsigned int>(i);
+        const unsigned int unit = SpotShadowBaseUnit + static_cast<unsigned int>(i);
 
         if (i < spots.size() && spots[i]->shadows.enabled) {
             spotMaps_[i].bind(unit);
@@ -419,8 +346,7 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height,
     }
 
     for (std::size_t i = 0; i < LightingSettings::MaxPointLights; ++i) {
-        const unsigned int unit =
-            PointShadowBaseUnit + static_cast<unsigned int>(i);
+        const unsigned int unit = PointShadowBaseUnit + static_cast<unsigned int>(i);
 
         if (i < points.size() && points[i]->shadows.enabled) {
             pointMaps_[i].bind(unit);
@@ -430,9 +356,6 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height,
         }
     }
 
-    // ==============================
-    // Dibujo desde la cámara
-    // ==============================
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(x, y, width, height);
 
@@ -462,26 +385,20 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height,
         if (!drawable || !drawable->isEnabled()) continue;
 
         auto* material = object.getComponent<Material>();
-        if (!material)
-            throw std::logic_error("[Renderer] Falta Material en " + object.name());
+        if (!material) throw std::logic_error("[Renderer] Falta Material en " + object.name());
         if (!material->isEnabled()) continue;
         const bool terrain = static_cast<bool>(material->terrainSurface());
         if (terrain != (material->shader().variant() == ShaderVariant::Terrain) ||
             (terrain && material->shading() != ShadingModel::BlinnPhong))
             throw std::logic_error("[Terrain] Material requiere variante Terrain y BlinnPhong.");
 
-        DrawItem item{
-            &object,
-            drawable,
-            material,
-            0.0f
-        };
+        DrawItem item{&object, drawable, material, 0.0f};
 
         if (material->alphaMode() == AlphaMode::Blend) {
             // Orden aproximado por geometría, no por pivote. Para skinning conserva
             // el centro original: no representa los extremos de cada pose deformada.
-            const auto center = view * object.transform().worldMatrix() *
-                glm::vec4(drawable->mesh().localCenter(), 1.0f);
+            const auto center =
+                view * object.transform().worldMatrix() * glm::vec4(drawable->mesh().localCenter(), 1.0f);
             item.viewDepth = -center.z;
             blendItems.push_back(item);
         } else {
@@ -489,12 +406,7 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height,
         }
     }
 
-    std::stable_sort(
-        blendItems.begin(),
-        blendItems.end(),
-        [](const DrawItem& a, const DrawItem& b) {
-            return a.viewDepth > b.viewDepth;
-        });
+    std::stable_sort(blendItems.begin(), blendItems.end(), [](const DrawItem& a, const DrawItem& b) { return a.viewDepth > b.viewDepth; });
 
     const auto drawItem = [&](const DrawItem& item) {
         auto& object = *item.object;
@@ -520,21 +432,16 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height,
             shader.setInt("uDirectionalMap", DirectionalShadowUnit);
 
             for (unsigned i = 0; i < LightingSettings::MaxPointLights; ++i) {
-                shader.setInt(
-                    "uPointMaps[" + std::to_string(i) + "]",
-                    static_cast<int>(PointShadowBaseUnit + i));
+                shader.setInt("uPointMaps[" + std::to_string(i) + "]", static_cast<int>(PointShadowBaseUnit + i));
             }
             for (unsigned i = 0; i < LightingSettings::MaxSpotLights; ++i) {
-                shader.setInt(
-                    "uSpotMaps[" + std::to_string(i) + "]",
-                    static_cast<int>(SpotShadowBaseUnit + i));
+                shader.setInt("uSpotMaps[" + std::to_string(i) + "]", static_cast<int>(SpotShadowBaseUnit + i));
             }
             shader.setInt("uFiltered", lighting_.filtered ? 1 : 0);
             shader.setFloat("uFilterRadius", lighting_.filterRadius);
             shader.setFloat("uShadowResolution", static_cast<float>(lighting_.resolution));
 
-            uploadDirectionalLight(
-                shader, directional, directionalShadow, directionalSpace);
+            uploadDirectionalLight(shader, directional, directionalShadow, directionalSpace);
 
             shader.setInt("uPointCount", static_cast<int>(points.size()));
             for (std::size_t i = 0; i < points.size(); ++i) {
@@ -571,11 +478,9 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height,
         glDisable(GL_BLEND);
     }
 
-    // Pasada final independiente, después de opacos, recortes y transparencias.
     collisionDebug_.render(scene, view, projection);
 }
 
-// Pasada aislada: no participa en luces, drawCasters ni la lista de GameObjects.
 void Renderer::renderSkybox(const Scene& scene, const glm::mat4& view, const glm::mat4& projection) {
     const auto* sky = scene.skybox();
     if (!sky || !sky->enabled) return;
@@ -612,7 +517,10 @@ void Renderer::renderSkybox(const Scene& scene, const glm::mat4& view, const glm
             set(GL_TEXTURE_CUBE_MAP_SEAMLESS, seamless);
         }
         static void set(GLenum capability, GLboolean enabled) {
-            if (enabled) glEnable(capability); else glDisable(capability);
+            if (enabled)
+                glEnable(capability);
+            else
+                glDisable(capability);
         }
     } restore;
 

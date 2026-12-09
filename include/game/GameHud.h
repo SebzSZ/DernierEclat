@@ -19,7 +19,7 @@ public:
     void setInteractionText(std::string text);
     bool interactionVisible() const { return interaction_->visible; }
     void showNotice(std::string text, float seconds = 2.5f);
-    
+
 private:
     void onUpdate(float deltaTime) override;
     int maximumHealth_, health_, collected_ = 0;

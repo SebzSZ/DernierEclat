@@ -4,9 +4,6 @@
 #include "scene/SceneRegistry.h"
 #include "core/Application.h"
 
-// ==============================
-// Registro de montajes sin ejecutarlos
-// ==============================
 const SceneRegistration*& SceneRegistration::head() {
     static const SceneRegistration* first = nullptr;
     return first;
@@ -18,9 +15,6 @@ SceneRegistration::SceneRegistration(const char* name, Builder builder) noexcept
     head() = this;
 }
 
-// ==============================
-// Validación y montaje de la escena inicial
-// ==============================
 void SceneRegistry::validate() {
     for (auto* entry = SceneRegistration::head(); entry; entry = entry->next_) {
         if (!entry->name_ || !*entry->name_ || !entry->builder_)

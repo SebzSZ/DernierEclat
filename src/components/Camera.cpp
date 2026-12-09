@@ -3,9 +3,6 @@
 #include "components/Camera.h"
 #include "scene/Transform.h"
 
-// ==============================
-// Configuración de perspectiva
-// ==============================
 Camera::Camera(float fieldOfView, float nearPlane, float farPlane) {
     setPerspective(fieldOfView, nearPlane, farPlane);
 }

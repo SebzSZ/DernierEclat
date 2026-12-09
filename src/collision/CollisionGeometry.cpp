@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+
 #include <glm/gtc/quaternion.hpp>
 
 #include "collision/CollisionGeometry.h"
@@ -9,12 +10,16 @@
 namespace {
     float upper(double value) {
         const float result = static_cast<float>(value);
-        return static_cast<double>(result) < value ? std::nextafter(result, std::numeric_limits<float>::infinity()) : result;
+        return static_cast<double>(result) < value
+                   ? std::nextafter(result, std::numeric_limits<float>::infinity())
+                   : result;
     }
 
     float lower(double value) {
         const float result = static_cast<float>(value);
-        return static_cast<double>(result) > value ? std::nextafter(result, -std::numeric_limits<float>::infinity()) : result;
+        return static_cast<double>(result) > value
+                   ? std::nextafter(result, -std::numeric_limits<float>::infinity())
+                   : result;
     }
 
     glm::dvec3 center(const AABB& box) {
@@ -50,8 +55,7 @@ AABB Collision::transformBox(const AABB& box, const glm::mat4& matrix) {
     const glm::dmat3 basis(matrix);
     const glm::dvec3 c = basis * center(box) + glm::dvec3(matrix[3]);
     const auto e = extent(box);
-    const auto half = glm::abs(basis[0]) * e.x + glm::abs(basis[1]) * e.y +
-                      glm::abs(basis[2]) * e.z;
+    const auto half = glm::abs(basis[0]) * e.x + glm::abs(basis[1]) * e.y + glm::abs(basis[2]) * e.z;
     AABB result;
     for (int i = 0; i < 3; ++i) {
         result.min[i] = lower(c[i] - half[i]);
@@ -100,8 +104,7 @@ WorldVolume Collision::transformVolume(const GeometryBounds& local, ColliderType
     const auto half = extent(local.box);
     for (int i = 0; i < 3; ++i) {
         double projected = std::abs(glm::dot(storedAxes[i], exactCenter - glm::dvec3(result.center)));
-        for (int j = 0; j < 3; ++j)
-            projected += std::abs(glm::dot(storedAxes[i], basis[j])) * half[j];
+        for (int j = 0; j < 3; ++j) projected += std::abs(glm::dot(storedAxes[i], basis[j])) * half[j];
         result.halfExtents[i] = upper(projected);
     }
     return result;

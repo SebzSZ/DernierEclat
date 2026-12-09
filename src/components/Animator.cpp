@@ -1,26 +1,28 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "components/Animator.h"
 #include "scene/Scene.h"
 
 namespace {
-template<class T, class Interpolate>
+    template <class T, class Interpolate>
     T sample(const std::vector<AnimationKey<T>>& keys, double t, T fallback, Interpolate mix) {
         if (keys.empty()) return fallback;
         if (t <= keys.front().time) return keys.front().value;
         if (t >= keys.back().time) return keys.back().value;
         auto end = std::upper_bound(keys.begin(), keys.end(), t,
-            [](double value, const auto& key) { return value < key.time; });
+                                    [](double value, const auto& key) { return value < key.time; });
         const auto& b = *end;
         const auto& a = *(end - 1);
         const double span = b.time - a.time;
-        return span > 0 ? mix(a.value, b.value, static_cast<float>((t-a.time)/span)) : b.value;
+        return span > 0 ? mix(a.value, b.value, static_cast<float>((t - a.time) / span)) : b.value;
     }
 }
-Animator::Animator(std::shared_ptr<const Model> model, std::shared_ptr<ModelPose> pose, std::vector<GameObject::ID> nodes)
+Animator::Animator(std::shared_ptr<const Model> model, std::shared_ptr<ModelPose> pose,
+                   std::vector<GameObject::ID> nodes)
     : model_(std::move(model)), pose_(std::move(pose)), nodes_(std::move(nodes)) {}
 
 const AnimationClip* Animator::currentClip() const {
@@ -33,8 +35,11 @@ double Animator::progress() const {
 }
 
 void Animator::play(const std::string& id, PlaybackMode mode) {
-    for (std::size_t i=0; i<clips().size(); ++i)
-        if (clips()[i].id == id) { play(i, mode); return; }
+    for (std::size_t i = 0; i < clips().size(); ++i)
+        if (clips()[i].id == id) {
+            play(i, mode);
+            return;
+        }
     throw std::out_of_range("[Animator] Clip inexistente: " + id);
 }
 
@@ -60,20 +65,24 @@ void Animator::resume() {
 }
 
 void Animator::stop() {
-    clip_ = -1; time_ = 0; state_ = PlaybackState::Stopped; dirty_ = true;
+    clip_ = -1;
+    time_ = 0;
+    state_ = PlaybackState::Stopped;
+    dirty_ = true;
 }
 
 void Animator::restart() {
     if (clip_ < 0) return;
-    time_ = 0; state_ = PlaybackState::Playing; dirty_ = true;
+    time_ = 0;
+    state_ = PlaybackState::Playing;
+    dirty_ = true;
 }
 
 void Animator::seek(double seconds) {
     const auto* c = currentClip();
     if (!c) return;
     time_ = std::clamp(seconds, 0.0, c->duration);
-    if (state_ == PlaybackState::Finished && time_ < c->duration)
-        state_ = PlaybackState::Paused;
+    if (state_ == PlaybackState::Finished && time_ < c->duration) state_ = PlaybackState::Paused;
     dirty_ = true;
 }
 
@@ -111,27 +120,28 @@ void Animator::evaluate() {
     local.reserve(data.size());
     for (const auto& node : data) local.push_back(node.local);
     if (const auto* clip = currentClip()) {
-        auto linear = [](glm::vec3 a, glm::vec3 b, float t) { return glm::mix(a,b,t); };
+        auto linear = [](glm::vec3 a, glm::vec3 b, float t) { return glm::mix(a, b, t); };
         auto spherical = [](glm::quat a, glm::quat b, float t) {
-            return glm::normalize(glm::slerp(a,b,t));
+            return glm::normalize(glm::slerp(a, b, t));
         };
         for (const auto& channel : clip->channels) {
             const auto& base = data[channel.node];
-            const auto p = sample(channel.positions,time_,base.position,linear);
-            const auto r = sample(channel.rotations,time_,base.rotation,spherical);
-            const auto s = sample(channel.scales,time_,base.scale,linear);
-            local[channel.node] = glm::translate(glm::mat4(1),p) *
-                glm::mat4_cast(r) * glm::scale(glm::mat4(1),s) * base.residual;
+            const auto p = sample(channel.positions, time_, base.position, linear);
+            const auto r = sample(channel.rotations, time_, base.rotation, spherical);
+            const auto s = sample(channel.scales, time_, base.scale, linear);
+            local[channel.node] = glm::translate(glm::mat4(1), p) * glm::mat4_cast(r) *
+                                  glm::scale(glm::mat4(1), s) * base.residual;
         }
     }
-        for (std::size_t i = 0; i < data.size(); ++i) {
-            pose_->global[i] = data[i].parent < 0 ? local[i] :
-                pose_->global[static_cast<std::size_t>(data[i].parent)] * local[i];
+    for (std::size_t i = 0; i < data.size(); ++i) {
+        pose_->global[i] = data[i].parent < 0
+                               ? local[i]
+                               : pose_->global[static_cast<std::size_t>(data[i].parent)] * local[i];
 
-            if (auto* node = object().scene().find(nodes_[i])) {
-                node->transform().setLocalMatrix(local[i]);
-            }
+        if (auto* node = object().scene().find(nodes_[i])) {
+            node->transform().setLocalMatrix(local[i]);
         }
+    }
 
-        ++pose_->revision;
+    ++pose_->revision;
 }

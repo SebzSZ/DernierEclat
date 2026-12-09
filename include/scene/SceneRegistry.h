@@ -24,9 +24,6 @@ private:
 
 class SceneRegistry {
 public:
-    // ==============================
-    // Consulta y montaje inicial
-    // ==============================
     static void validate();
     static bool contains(const std::string& name);
     static void build(const std::string& name, Application& app, const std::filesystem::path& assets);

@@ -3,9 +3,6 @@
 
 #include "scene/BehaviorRegistry.h"
 
-// ==============================
-// Registro de descriptores sin crear componentes
-// ==============================
 const BehaviorRegistration*& BehaviorRegistration::head() {
     static const BehaviorRegistration* first = nullptr;
     return first;
@@ -17,9 +14,6 @@ BehaviorRegistration::BehaviorRegistration(const char* name, Factory factory) no
     head() = this;
 }
 
-// ==============================
-// Validación y construcción mediante fábricas
-// ==============================
 void BehaviorRegistry::validate() {
     for (auto* entry = BehaviorRegistration::head(); entry; entry = entry->next_) {
         if (!entry->name_ || !*entry->name_ || !entry->factory_)

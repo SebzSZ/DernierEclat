@@ -1,51 +1,39 @@
 # Dernier Éclat
 
-Videojuego desarrollado como proyecto final de la materia Computación Gráfica Avanzada, durante el semestre 2027-1. Hecho con C++17 y OpenGL 3.3.
+Proyecto final de Computación Gráfica Avanzada (2027-1), desarrollado en C++17 y OpenGL 3.3.
 
-## Tecnologías y requisitos
+## Compilación
 
-- CMake 3.22 o posterior.
-- Compilador de C y C++ con soporte para C++17.
-- GPU/controlador compatible con OpenGL 3.3 Core.
-
-## Cómo compilar y ejecutar
-
-Abrir PowerShell en la carpeta del proyecto y ejecutar estos comandos para configurar y compilarlo:
+Requiere CMake 3.22 o posterior, compilador C/C++ compatible con C++17 y un controlador OpenGL 3.3 Core. GLFW, GLM y Assimp se obtienen mediante FetchContent; FreeType y OpenAL Soft se compilan desde los archivos incluidos en `third_party/`.
 
 ```powershell
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --parallel
-```
-
-Al terminar la compilación, iniciar el juego con el ejecutable generado:
-
-```powershell
 .\build\DernierEclat.exe
 ```
 
+Con un generador multiconfiguración, el ejecutable puede encontrarse en `build/Release/`. Los recursos y la DLL de OpenAL (Windows) se copian junto al ejecutable durante la compilación.
+
 ## Estructura
 
-```text
-.
-├── assets/
-│   ├── shaders/       # Shaders GLSL de iluminación, sombras y color sin iluminación
-│   └── textures/      # Texturas de ejemplo
-├── include/
-│   ├── components/    # Cámara, luz, material y renderizador de malla
-│   ├── core/          # Aplicación, ventana, entrada, rutas y consola
-│   ├── graphics/      # Mallas, primitivas, texturas, shaders y renderizador
-│   ├── scene/         # Escenas, objetos, componentes, transformaciones y registros
-│   ├── glad/          # Cargador OpenGL incluido
-│   ├── KHR/
-│   └── stb/           # Decodificador de imágenes incluido
-├── src/               # Implementaciones y comportamientos registrados
-├── test/
-│   ├── LightScene.cpp   # Registra LightingScene
-│   ├── ModelScene.cpp   # Modelos, materiales y animación
-│   └── ModelLight.cpp   # Registra ModelLightScene, cargada al iniciar
-├── CMakeLists.txt
-└── README.md
+- `include/`: cabeceras propias del motor y del juego, agrupadas por sistema.
+- `src/`: implementaciones con la misma organización; `scripts/` contiene behaviors registrados reutilizables.
+- `src/game/`: cuatro escenas del juego y su HUD.
+- `third_party/`: GLAD, stb_image y archivos fuente de FreeType y OpenAL Soft.
+- `assets/`: recursos del videojuego; `shaders/` contiene los programas GLSL.
+- `cmake/`: sincronización incremental de recursos.
+
+## Escenas
+
+`MainMenuScene` es el punto de entrada. ENTER avanza por la introducción y entra a `GameScene`. `GameScene` contiene una cámara libre, una luz direccional y el HUD; no contiene modelos, terreno, cielo ni mecánicas de juego. `VictoryScene` y `DefeatScene` conservan R para empezar una partida nueva. ESC cierra la aplicación y F12 alterna los colliders.
+
+También se puede iniciar una escena por nombre:
+
+```powershell
+.\build\DernierEclat.exe GameScene
 ```
+
+Las rutas de los recursos de interfaz y fuente se encuentran en `include/game/GameAssets.h`. Deben existir en `assets/` antes de ejecutar. El terreno, Skybox, audio, modelos y colisiones siguen disponibles como APIs del motor.
 
 ## Autor
 

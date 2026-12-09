@@ -4,8 +4,7 @@
 #include "game/GameAssets.h"
 
 namespace ScreenUI {
-    inline UI::Text& text(Application& app, const std::filesystem::path& assets,
-                        std::string content, glm::vec2 position, float size, int order = 10) {
+    inline UI::Text& text(Application& app, const std::filesystem::path& assets, std::string content, glm::vec2 position, float size, int order = 10) {
         auto& label = app.scene().canvas().createText();
         label.font = app.fonts().load(assets / GameAssets::Font);
         label.content = std::move(content);
@@ -14,8 +13,7 @@ namespace ScreenUI {
         label.order = order;
         return label;
     }
-    inline UI::Image& background(Application& app, const std::filesystem::path& assets,
-                                const char* file, glm::vec4 color = glm::vec4(0.12f,0.15f,0.2f,1)) {
+    inline UI::Image& background(Application& app, const std::filesystem::path& assets, const char* file, glm::vec4 color = glm::vec4(0.12f, 0.15f, 0.2f, 1)) {
         auto& image = app.scene().canvas().createImage();
         image.texture = app.textures().load(assets / file);
         image.size = {UI::Canvas::Width, UI::Canvas::Height};
@@ -24,14 +22,13 @@ namespace ScreenUI {
         return image;
     }
 
-    // Un componente lógico basta: no se crea cámara, malla ni luz para las pantallas.
     class ResultControls final : public Component {
     public:
         explicit ResultControls(Application& app) : app_(app) {}
+
     private:
         void onUpdate(float) override {
             if (app_.input().isKeyPressed(GLFW_KEY_R)) app_.changeScene("GameScene");
-            if (app_.input().isKeyPressed(GLFW_KEY_ESCAPE)) app_.quit();
         }
         Application& app_;
     };

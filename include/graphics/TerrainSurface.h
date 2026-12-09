@@ -12,8 +12,7 @@ class ShaderProgram;
 // Orden: fondo, R, G, B. Crear/reemplazar solamente con contexto GL activo.
 class TerrainSurface final {
 public:
-    TerrainSurface(const std::array<const Material*, 4>& layers,
-                   std::shared_ptr<Texture2D> blendMap, unsigned resolution = 512);
+    TerrainSurface(const std::array<const Material*, 4>& layers, std::shared_ptr<Texture2D> blendMap, unsigned resolution = 512);
     ~TerrainSurface();
     TerrainSurface(const TerrainSurface&) = delete;
     TerrainSurface& operator=(const TerrainSurface&) = delete;

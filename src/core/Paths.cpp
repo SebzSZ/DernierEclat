@@ -16,8 +16,7 @@ std::filesystem::path Paths::executableDirectory(const char* argument) {
         throw std::runtime_error("[Paths] No se pudo localizar el ejecutable.");
     return std::filesystem::path(std::wstring(buffer.data(), length)).parent_path();
 #else
-    if (!argument || !*argument)
-        throw std::runtime_error("[Paths] No se recibió la ruta del ejecutable.");
+    if (!argument || !*argument) throw std::runtime_error("[Paths] No se recibió la ruta del ejecutable.");
     return std::filesystem::absolute(argument).parent_path();
 #endif
 }

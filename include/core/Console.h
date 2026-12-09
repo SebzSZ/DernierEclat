@@ -7,15 +7,16 @@
 #include <string>
 
 namespace Console {
-    // ==============================
-    // Bloques de información
-    // ==============================
     inline void begin(const std::string& title, const std::string& tag = "i") {
         const std::string line(72, '=');
         std::cout << '\n' << line << "\n[" << tag << "] " << title << '\n' << line << '\n';
     }
-    inline void end() { std::cout << std::string(72, '=') << "\n\n"; }
-    inline void group(const std::string& title) { std::cout << "\n  [ " << title << " ]\n"; }
+    inline void end() {
+        std::cout << std::string(72, '=') << "\n\n";
+    }
+    inline void group(const std::string& title) {
+        std::cout << "\n  [ " << title << " ]\n";
+    }
     inline void field(const std::string& label, const std::string& value) {
         // Cuenta puntos de código UTF-8 ignorando bytes de continuación. Aproxima
         // la alineación de estas etiquetas; no mide grafemas ni anchura visual general.
@@ -26,9 +27,6 @@ namespace Console {
         std::cout << "  > " << label << std::string(padding, ' ') << ": " << value << '\n';
     }
 
-    // ==============================
-    // Mensajes durante la ejecución
-    // ==============================
     inline void event(const std::string& category, const std::string& message, const std::string& tag = ">") {
         std::cout << "\n[" << tag << "] " << category << " | " << message << '\n';
     }

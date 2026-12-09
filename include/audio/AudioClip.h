@@ -9,7 +9,7 @@ public:
     ~AudioClip();
     AudioClip(const AudioClip&) = delete;
     AudioClip& operator=(const AudioClip&) = delete;
-    
+
 private:
     friend class AudioSystem;
     friend class AudioSource;

@@ -278,7 +278,6 @@ float filteredProjected(int index, vec2 uv, vec3 normal, vec3 towardLight, float
     return sum;
 }
 
-
 float projectedShadow(
     sampler2D map,
     vec4 lightPosition,
@@ -439,7 +438,6 @@ float filteredCubeFace(int index, int face, vec2 uv, vec3 normal,
     }
     return sum;
 }
-
 
 float filteredPoint(int index, vec3 direction, vec3 normal,
                     float planeDistance, float distanceToLight, float bias) {
@@ -652,7 +650,6 @@ void main() {
     vec3 result = albedo * uAmbient * ao;
 
     if (uDirectionalEnabled) {
-        // Invierte la dirección de los rayos para apuntar desde la superficie hacia la luz.
         vec3 towardLight = normalize(-uDirectionalDirection);
         float shadow = uDirectionalShadows
             ? projectedShadow(

@@ -36,9 +36,6 @@ private:
 
 class BehaviorRegistry {
 public:
-    // ==============================
-    // Consulta y construcción
-    // ==============================
     static void validate();
     static std::unique_ptr<Component> create(const std::string& name, BehaviorContext& context, const BehaviorParameters& parameters = {});
 };

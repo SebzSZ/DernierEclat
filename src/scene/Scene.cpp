@@ -13,7 +13,9 @@ Skybox& Scene::setSkybox(const Skybox::Faces& faces) {
     return *skybox_;
 }
 
-void Scene::removeSkybox() { skybox_.reset(); }
+void Scene::removeSkybox() {
+    skybox_.reset();
+}
 
 Scene::~Scene() {
     // Rompe primero los enlaces de jerarquía para que ningún destructor
@@ -24,9 +26,6 @@ Scene::~Scene() {
     objects_.clear();
 }
 
-// ==============================
-// Creación y consulta de objetos
-// ==============================
 GameObject* Scene::createObject(std::string name) {
     auto object = std::unique_ptr<GameObject>(new GameObject(*this, nextId_++, std::move(name)));
     auto* result = object.get();
@@ -40,13 +39,9 @@ GameObject* Scene::find(GameObject::ID id) const {
     return nullptr;
 }
 
-// ==============================
-// Destrucción diferida
-// ==============================
 void Scene::destroyObject(GameObject* object) {
     if (!object) throw std::invalid_argument("[Scene] El objeto es nullptr");
-    if (&object->scene() != this)
-        throw std::invalid_argument("[Scene] El objeto no pertenece a esta escena");
+    if (&object->scene() != this) throw std::invalid_argument("[Scene] El objeto no pertenece a esta escena");
 
     // Marca todo el subárbol; la memoria permanece viva hasta flushDestroyed().
     std::vector<GameObject*> stack{object};
@@ -62,18 +57,10 @@ void Scene::destroyObject(GameObject* object) {
 }
 
 void Scene::flushDestroyed() {
-    if (updating_)
-        throw std::logic_error("[Scene] No destruir dentro de callbacks");
-    objects_.erase(
-        std::remove_if(objects_.begin(), objects_.end(),
-                       [](const auto& object) { return object->isPendingDestroy(); }),
-        objects_.end()
-    );
+    if (updating_) throw std::logic_error("[Scene] No destruir dentro de callbacks");
+    objects_.erase(std::remove_if(objects_.begin(), objects_.end(), [](const auto& object) { return object->isPendingDestroy(); }), objects_.end());
 }
 
-// ==============================
-// Actualización de componentes
-// ==============================
 void Scene::update(float deltaTime) {
     if (updating_) throw std::logic_error("[Scene] La actualizacion no es reentrante");
 
@@ -100,8 +87,6 @@ void Scene::update(float deltaTime) {
             if (animator && animator->isEnabled() && animator->object().isActiveInHierarchy())
                 animator->advance(deltaTime);
         }
-        // Recopilar volúmenes finales, resolver relaciones y despachar la cola.
-        // updating_ sigue siendo true: no se permite flush ni update recursivo.
         collisions_.finishFrame();
     } catch (...) {
         collisions_.abortFrame();
@@ -112,12 +97,10 @@ void Scene::update(float deltaTime) {
     flushDestroyed();
 }
 
-
 // Incluye componentes/objetos desactivados: también deben recibir stop().
 // Se ejecuta después de update(), nunca mientras se despachan callbacks.
 void Scene::synchronizeAudio(bool hasListener) {
     for (const auto& object : objects_)
         for (const auto& component : object->components_)
-            if (auto* source=dynamic_cast<AudioSource*>(component.get()))
-                source->synchronize(hasListener);
+            if (auto* source = dynamic_cast<AudioSource*>(component.get())) source->synchronize(hasListener);
 }

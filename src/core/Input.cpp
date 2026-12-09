@@ -1,8 +1,5 @@
 #include "core/Input.h"
 
-// ==============================
-// Inicialización y liberación de la entrada
-// ==============================
 Input::Input(GLFWwindow* window) : window_(window) {
     // Conserva pulsaciones breves hasta consultarlas en el siguiente muestreo.
     glfwSetInputMode(window_, GLFW_STICKY_KEYS, GLFW_TRUE);
@@ -14,11 +11,7 @@ Input::~Input() {
     setCursorCaptured(false);
 }
 
-// ==============================
-// Actualización de entrada
-// ==============================
 void Input::update() {
-    // Guardar el estado anterior para detectar nuevas pulsaciones
     previous_ = current_;
     previousMouseButtons_ = mouseButtons_;
     focused_ = glfwGetWindowAttrib(window_, GLFW_FOCUSED) == GLFW_TRUE;
@@ -51,9 +44,6 @@ void Input::finishFrame() {
     setCursorCaptured(captureRequested_ && focused_);
 }
 
-// ==============================
-// Consultas de teclado y ratón
-// ==============================
 bool Input::isKeyDown(int key) const {
     return isValidKey(key) && current_[key];
 }
@@ -71,13 +61,10 @@ bool Input::isValidKey(int key) {
 }
 
 bool Input::isMouseButtonPressed(int button) const {
-    return button >= 0 && button <= GLFW_MOUSE_BUTTON_LAST
-        && mouseButtons_[button] && !previousMouseButtons_[button];
+    return button >= 0 && button <= GLFW_MOUSE_BUTTON_LAST && mouseButtons_[button] &&
+           !previousMouseButtons_[button];
 }
 
-// ==============================
-// Captura del cursor
-// ==============================
 void Input::setCursorCaptured(bool capture) {
     if (capture == cursorCaptured_) return;
     cursorCaptured_ = capture;

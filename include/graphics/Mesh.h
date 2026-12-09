@@ -7,14 +7,11 @@
 
 #include "collision/CollisionTypes.h"
 
-// ==============================
-// Geometría en CPU
-// ==============================
 struct Vertex {
     glm::vec3 position;
     glm::vec3 normal;
     glm::vec2 uv;
-    glm::vec4 tangent{1,0,0,1};
+    glm::vec4 tangent{1, 0, 0, 1};
     glm::ivec4 boneIds{0};
     glm::vec4 boneWeights{0};
 };
@@ -27,18 +24,12 @@ struct MeshData {
 
 class Mesh {
 public:
-    // ==============================
-    // Creación y liberación de buffers
-    // ==============================
     // Sube los datos a GPU; no conserva una referencia al MeshData recibido.
     explicit Mesh(MeshData data);
     Mesh(const Mesh&) = delete;
     Mesh& operator=(const Mesh&) = delete;
     ~Mesh();
 
-    // ==============================
-    // Dibujo de geometría
-    // ==============================
     void draw() const;
     GLsizei indexCount() const { return indexCount_; }
     bool hasUV() const { return hasUV_; }
@@ -48,9 +39,6 @@ public:
     const GeometryBounds& localBounds() const { return bounds_; }
 
 private:
-    // ==============================
-    // Recursos de GPU
-    // ==============================
     GLuint vao_ = 0;
     GLuint vbo_ = 0;
     GLuint ebo_ = 0;

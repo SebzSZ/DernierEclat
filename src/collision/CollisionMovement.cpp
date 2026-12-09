@@ -6,13 +6,15 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <stdexcept>
 #include <vector>
 #include <glm/gtc/constants.hpp>
 
 namespace {
-    struct Constraint { GameObject::ID obstacle; glm::dvec2 normal; };
+    struct Constraint {
+        GameObject::ID obstacle;
+        glm::dvec2 normal;
+    };
 
     glm::vec2 project(const glm::vec2& desired, const std::vector<Constraint>& constraints) {
         const glm::dvec2 input(desired);
@@ -31,7 +33,10 @@ namespace {
             const auto candidate = input - constraint.normal * glm::dot(input, constraint.normal);
             const auto difference = candidate - input;
             const double error = glm::dot(difference, difference);
-            if (error < bestError && feasible(candidate)) { best = candidate; bestError = error; }
+            if (error < bestError && feasible(candidate)) {
+                best = candidate;
+                bestError = error;
+            }
         }
         return glm::vec2(best);
     }
@@ -41,7 +46,8 @@ namespace {
         explicit Operation(GameObject& object)
             : object_(object), system_(object.scene().collisions()), view_(system_.snapshot()) {
             source_ = view_.find(object.id());
-            if (!source_) throw std::logic_error("[Movement] Se requiere un objeto activo con Collider habilitado.");
+            if (!source_)
+                throw std::logic_error("[Movement] Se requiere un objeto activo con Collider habilitado.");
             local_ = object.transform().localMatrix();
             parent_ = object.parent() ? object.parent()->transform().worldMatrix() : glm::mat4(1.0f);
             const glm::dmat3 basis(parent_);
@@ -55,7 +61,10 @@ namespace {
 
         MovementResult run(const glm::vec2& displacement, glm::quat target) {
             MovementResult result;
-            if (!blocked(local_).empty()) { result.initialPenetration = true; return result; }
+            if (!blocked(local_).empty()) {
+                result.initialPenetration = true;
+                return result;
+            }
             rotate(target, result);
             const glm::dvec2 request(displacement);
             double distance = glm::length(request);
@@ -78,9 +87,10 @@ namespace {
 
         std::vector<CollisionHit> blocked(const glm::mat4& candidate) const {
             auto hits = system_.contacts(view_, object_.id(), volume(candidate), CollisionFilter::Solids);
-            hits.erase(std::remove_if(hits.begin(), hits.end(), [](const auto& hit) {
-                return hit.contact.state != ContactState::Penetrating;
-            }), hits.end());
+            hits.erase(std::remove_if(
+                           hits.begin(), hits.end(),
+                           [](const auto& hit) { return hit.contact.state != ContactState::Penetrating; }),
+                       hits.end());
             return hits;
         }
 
@@ -103,8 +113,8 @@ namespace {
         void rotate(glm::quat target, MovementResult& result) {
             const auto start = glm::normalize(object_.transform().rotation());
             if (glm::dot(start, target) < 0.0f) target = -target;
-            const double dot = std::clamp(glm::dot(glm::normalize(glm::dquat(start)),
-                glm::normalize(glm::dquat(target))), -1.0, 1.0);
+            const double dot = std::clamp(
+                glm::dot(glm::normalize(glm::dquat(start)), glm::normalize(glm::dquat(target))), -1.0, 1.0);
             const double angle = 2.0 * std::acos(dot);
             if (angle < Collision::AxisTolerance) return;
             const glm::mat3 stretch = glm::transpose(glm::mat3_cast(start)) * glm::mat3(local_);
@@ -145,18 +155,25 @@ namespace {
                 const double next = std::min(angle, completed + increment);
                 const auto candidate = rotationPose(next / angle);
                 auto hits = blocked(candidate);
-                if (hits.empty()) { accept(candidate); completed = next; continue; }
+                if (hits.empty()) {
+                    accept(candidate);
+                    completed = next;
+                    continue;
+                }
                 double lower = completed, upper = next;
-                for (unsigned iteration = 0; iteration < CollisionMovement::RefinementIterations; ++iteration) {
+                for (unsigned iteration = 0; iteration < CollisionMovement::RefinementIterations;
+                     ++iteration) {
                     const double middle = (lower + upper) * 0.5;
-                    if (blocked(rotationPose(middle / angle)).empty()) lower = middle;
-                    else upper = middle;
+                    if (blocked(rotationPose(middle / angle)).empty())
+                        lower = middle;
+                    else
+                        upper = middle;
                 }
                 accept(rotationPose(lower / angle));
                 hits = blocked(rotationPose(upper / angle));
                 for (const auto& hit : hits)
                     system_.confirmSolidContact(view_, object_.id(), hit.other,
-                        -hit.contact.normal * CollisionSystem::ContactProbeDistance);
+                                                -hit.contact.normal * CollisionSystem::ContactProbeDistance);
                 result.rotationBlocked = true;
                 return;
             }
@@ -170,13 +187,18 @@ namespace {
                 const auto start = local_;
                 const auto candidate = displaced(start, remaining);
                 auto hits = blocked(candidate);
-                if (hits.empty()) { accept(candidate); return; }
+                if (hits.empty()) {
+                    accept(candidate);
+                    return;
+                }
                 result.translationBlocked = true;
                 float lower = 0.0f, upper = 1.0f;
                 for (unsigned refine = 0; refine < CollisionMovement::RefinementIterations; ++refine) {
                     const float middle = (lower + upper) * 0.5f;
-                    if (blocked(displaced(start, remaining * middle)).empty()) lower = middle;
-                    else upper = middle;
+                    if (blocked(displaced(start, remaining * middle)).empty())
+                        lower = middle;
+                    else
+                        upper = middle;
                 }
                 accept(displaced(start, remaining * lower));
                 const auto rejected = displaced(start, remaining * upper);
@@ -202,10 +224,13 @@ namespace {
                     // normalizar en double evita dividir por su magnitud en float.
                     if (length == 0.0) continue;
                     horizontal /= length;
-                    const auto existing = std::find_if(constraints.begin(), constraints.end(),
-                        [&](const auto& entry) { return entry.obstacle == hit.other; });
-                    if (existing == constraints.end()) constraints.push_back({hit.other, horizontal});
-                    else existing->normal = horizontal;
+                    const auto existing =
+                        std::find_if(constraints.begin(), constraints.end(),
+                                     [&](const auto& entry) { return entry.obstacle == hit.other; });
+                    if (existing == constraints.end())
+                        constraints.push_back({hit.other, horizontal});
+                    else
+                        existing->normal = horizontal;
                 }
                 remaining *= 1.0f - lower;
                 const auto projected = project(remaining, constraints);
@@ -229,8 +254,8 @@ namespace {
 MovementResult CollisionMovement::moveXZ(GameObject& object, const glm::vec2& displacement,
                                          const glm::quat& targetLocalRotation) {
     const double norm = glm::length(glm::dquat(targetLocalRotation));
-    if (!std::isfinite(displacement.x) || !std::isfinite(displacement.y) ||
-        !std::isfinite(norm) || norm == 0.0)
+    if (!std::isfinite(displacement.x) || !std::isfinite(displacement.y) || !std::isfinite(norm) ||
+        norm == 0.0)
         throw std::invalid_argument("[Movement] Desplazamiento finito y rotacion finita no nula requeridos.");
     return Operation(object).run(displacement, glm::normalize(targetLocalRotation));
 }

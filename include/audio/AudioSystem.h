@@ -20,7 +20,7 @@ public:
     void initialize();
     std::shared_ptr<AudioClip> load(const std::filesystem::path& path);
     void update(Scene& scene, const Camera* camera);
-    
+
 private:
     ALCdevice* device_ = nullptr;
     ALCcontext* context_ = nullptr;

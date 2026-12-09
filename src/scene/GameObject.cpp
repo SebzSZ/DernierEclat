@@ -4,9 +4,6 @@
 #include "graphics/Model.h"
 #include "scene/GameObject.h"
 
-// ==============================
-// Construcción y desvinculación
-// ==============================
 GameObject::GameObject(Scene& scene, ID id, std::string name)
     : scene_(&scene), id_(id), name_(std::move(name)) {}
 
@@ -24,11 +21,9 @@ GameObject::~GameObject() {
 }
 
 Component& GameObject::addComponent(std::unique_ptr<Component> component) {
-    if (pendingDestroy_)
-        throw std::logic_error("[GameObject] El objeto esta pendiente de destruccion");
+    if (pendingDestroy_) throw std::logic_error("[GameObject] El objeto esta pendiente de destruccion");
     if (!component) throw std::invalid_argument("[GameObject] Componente nulo.");
-    if (component->owner_)
-        throw std::logic_error("[GameObject] El componente ya tiene propietario");
+    if (component->owner_) throw std::logic_error("[GameObject] El componente ya tiene propietario");
     if (dynamic_cast<Collider*>(component.get()) && getComponent<Collider>())
         throw std::logic_error("[GameObject] Solo se permite un Collider por objeto.");
     Component& result = *component;
@@ -43,9 +38,6 @@ glm::mat4 GameObject::geometryLocalMatrix() const {
     return transform_.localMatrix();
 }
 
-// ==============================
-// Jerarquía
-// ==============================
 void GameObject::setParent(GameObject* parent) {
     if (parent_ == parent) return;
     if (pendingDestroy_ || (parent && parent->pendingDestroy_))

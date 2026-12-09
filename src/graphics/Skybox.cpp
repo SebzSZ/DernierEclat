@@ -55,8 +55,9 @@ Skybox::Skybox(const Faces& faces) {
             using Pixels = std::unique_ptr<stbi_uc, decltype(&stbi_image_free)>;
             // El motor no modifica el flip global de stb; Texture2D invierte su copia.
             // Las caras del cubemap conservan el orden original de filas.
-            Pixels pixels(stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()),
-                          &w, &h, &channels, 4), stbi_image_free);
+            Pixels pixels(
+                stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()), &w, &h, &channels, 4),
+                stbi_image_free);
             if (!pixels || w <= 0 || w != h || w > maxSize || (i && w != side))
                 throw std::runtime_error("[Skybox] Se requieren seis imagenes cuadradas del mismo tamano: " + faces[i].u8string());
             side = w;
@@ -80,7 +81,9 @@ Skybox::Skybox(const Faces& faces) {
     }
 }
 
-Skybox::~Skybox() { glDeleteTextures(1, &texture_); }
+Skybox::~Skybox() {
+    glDeleteTextures(1, &texture_);
+}
 
 void Skybox::bind(unsigned unit) const {
     glActiveTexture(GL_TEXTURE0 + unit);

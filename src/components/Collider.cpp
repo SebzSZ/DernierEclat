@@ -16,16 +16,17 @@ namespace {
     float upper(double value) {
         const float result = static_cast<float>(value);
         return static_cast<double>(result) < value
-            ? std::nextafter(result, std::numeric_limits<float>::infinity()) : result;
+                   ? std::nextafter(result, std::numeric_limits<float>::infinity())
+                   : result;
     }
 
     void validate(const glm::vec3& center, const glm::vec3& half) {
         if (!finite(center) || !finite(half) || half.x < 0 || half.y < 0 || half.z < 0)
-            throw std::invalid_argument("[Collider] Centro finito y dimensiones finitas no negativas requeridos.");
+            throw std::invalid_argument(
+                "[Collider] Centro finito y dimensiones finitas no negativas requeridos.");
     }
 
     AABB centeredBox(const glm::vec3& center, const glm::vec3& half) {
-        // Reutiliza el redondeo exterior de la transformación de cajas.
         glm::mat4 translation(1.0f);
         translation[3] = glm::vec4(center, 1.0f);
         return Collision::transformBox(AABB{-half, half}, translation);
@@ -84,22 +85,22 @@ std::vector<Collider::Contribution> Collider::collect(GeometryScope scope) const
         if (const auto* renderer = current.getComponent<MeshRenderer>())
             result.push_back({current.id(), renderer->geometryBounds(), relative});
         if (scope == GeometryScope::Subtree)
-            for (auto* child : current.children())
-                visit(*child, relative * child->geometryLocalMatrix());
+            for (auto* child : current.children()) visit(*child, relative * child->geometryLocalMatrix());
     };
     visit(owner, glm::mat4(1.0f));
     return result;
 }
 
 bool Collider::equal(const Contribution& a, const Contribution& b) {
-    return a.objectId == b.objectId && a.relative == b.relative &&
-           a.bounds.box.min == b.bounds.box.min && a.bounds.box.max == b.bounds.box.max &&
-           a.bounds.sphere.center == b.bounds.sphere.center && a.bounds.sphere.radius == b.bounds.sphere.radius;
+    return a.objectId == b.objectId && a.relative == b.relative && a.bounds.box.min == b.bounds.box.min &&
+           a.bounds.box.max == b.bounds.box.max && a.bounds.sphere.center == b.bounds.sphere.center &&
+           a.bounds.sphere.radius == b.bounds.sphere.radius;
 }
 
 GeometryBounds Collider::aggregate(const std::vector<Contribution>& sources) const {
     if (sources.empty())
-        throw std::runtime_error("[Collider] Sin geometria automatica en '" + object().name() + "'. Use Subtree, revise los cortes o configure Manual.");
+        throw std::runtime_error("[Collider] Sin geometria automatica en '" + object().name() +
+                                 "'. Use Subtree, revise los cortes o configure Manual.");
     GeometryBounds result;
     result.box = Collision::transformBox(sources.front().bounds.box, sources.front().relative);
     std::vector<SBB> spheres;
@@ -113,8 +114,8 @@ GeometryBounds Collider::aggregate(const std::vector<Contribution>& sources) con
     result.sphere.center = glm::vec3((glm::dvec3(result.box.min) + glm::dvec3(result.box.max)) * 0.5);
     double radius = 0.0;
     for (const auto& sphere : spheres)
-        radius = std::max(radius, glm::length(glm::dvec3(sphere.center) -
-                                            glm::dvec3(result.sphere.center)) + sphere.radius);
+        radius = std::max(radius, glm::length(glm::dvec3(sphere.center) - glm::dvec3(result.sphere.center)) +
+                                      sphere.radius);
     result.sphere.radius = upper(radius);
     return result;
 }
@@ -123,7 +124,8 @@ void Collider::prepare() const {
     if (mode_ == ColliderMode::Manual) return;
     auto next = collect(scope_);
     if (prepared_ && next.size() == sources_.size() &&
-        std::equal(next.begin(), next.end(), sources_.begin(), equal)) return;
+        std::equal(next.begin(), next.end(), sources_.begin(), equal))
+        return;
     // Si falla, no se publica una firma nueva junto a límites antiguos.
     const auto generated = aggregate(next);
     bounds_ = generated;
@@ -144,4 +146,6 @@ WorldVolume Collider::previewAutomatic(ColliderType type, GeometryScope scope) c
     return Collision::transformVolume(aggregate(collect(scope)), type, transform().worldMatrix());
 }
 
-void Collider::onStart() { prepare(); }
+void Collider::onStart() {
+    prepare();
+}

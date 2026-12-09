@@ -1,41 +1,42 @@
-#include "collision/CollisionSystem.h"
-#include "collision/CollisionQueries.h"
-#include "components/Collider.h"
-#include "scene/Scene.h"
-
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <type_traits>
 
+#include "collision/CollisionSystem.h"
+#include "collision/CollisionQueries.h"
+#include "components/Collider.h"
+#include "scene/Scene.h"
+
 namespace {
     bool same(const GeometryBounds& a, const GeometryBounds& b) {
-        return a.box.min == b.box.min && a.box.max == b.box.max &&
-               a.sphere.center == b.sphere.center && a.sphere.radius == b.sphere.radius;
+        return a.box.min == b.box.min && a.box.max == b.box.max && a.sphere.center == b.sphere.center &&
+               a.sphere.radius == b.sphere.radius;
     }
 
     bool accepts(CollisionFilter filter, bool trigger) {
-        return filter == CollisionFilter::All ||
-               (filter == CollisionFilter::Triggers ? trigger : !trigger);
+        return filter == CollisionFilter::All || (filter == CollisionFilter::Triggers ? trigger : !trigger);
     }
 
     WorldVolume translated(const WorldVolume& source, const glm::vec3& offset) {
-        return std::visit([&](auto shape) -> WorldVolume {
-            using T = std::decay_t<decltype(shape)>;
-            if constexpr (std::is_same_v<T, AABB>) {
-                shape.min += offset;
-                shape.max += offset;
-            } else shape.center += offset;
-            return shape;
-        }, source);
+        return std::visit(
+            [&](auto shape) -> WorldVolume {
+                using T = std::decay_t<decltype(shape)>;
+                if constexpr (std::is_same_v<T, AABB>) {
+                    shape.min += offset;
+                    shape.max += offset;
+                } else
+                    shape.center += offset;
+                return shape;
+            },
+            source);
     }
 
-    bool nearby(const WorldVolume& first, const WorldVolume& second,
-                const glm::vec3& probe, Contact& contact) {
+    bool nearby(const WorldVolume& first, const WorldVolume& second, const glm::vec3& probe,
+                Contact& contact) {
         contact = Collision::contact(translated(first, probe), second);
-        if (contact.state == ContactState::Separated || glm::dot(contact.normal, probe) >= 0.0f)
-            return false;
+        if (contact.state == ContactState::Separated || glm::dot(contact.normal, probe) >= 0.0f) return false;
         contact.state = ContactState::Touching;
         contact.depth = 0.0f; // La penetración de la sonda NO es penetración de la pose aceptada.
         return true;
@@ -43,7 +44,8 @@ namespace {
 }
 
 const CollisionParticipant* CollisionSnapshot::find(GameObject::ID id) const {
-    const auto found = std::lower_bound(participants_.begin(), participants_.end(), id,
+    const auto found = std::lower_bound(
+        participants_.begin(), participants_.end(), id,
         [](const auto& participant, GameObject::ID value) { return participant.id < value; });
     return found != participants_.end() && found->id == id ? &*found : nullptr;
 }
@@ -62,15 +64,18 @@ CollisionSnapshot CollisionSystem::collect(bool frameOnly) const {
         if (!collider || !collider->isEnabled()) continue;
         if (frameOnly && (eligible_.count(object->id()) == 0 || !collider->started_)) continue;
         const auto local = collider->localBounds();
-        result.participants_.push_back({object->id(), collider->isTrigger(), collider->type(), local,
-            Collision::transformVolume(local, collider->type(), object->transform().worldMatrix())});
+        result.participants_.push_back(
+            {object->id(), collider->isTrigger(), collider->type(), local,
+             Collision::transformVolume(local, collider->type(), object->transform().worldMatrix())});
     }
     std::sort(result.participants_.begin(), result.participants_.end(),
               [](const auto& a, const auto& b) { return a.id < b.id; });
     return result;
 }
 
-CollisionSnapshot CollisionSystem::snapshot() const { return collect(false); }
+CollisionSnapshot CollisionSystem::snapshot() const {
+    return collect(false);
+}
 
 void CollisionSystem::validateView(const CollisionSnapshot& view) const {
     if (view.origin_ != this)
@@ -80,7 +85,8 @@ void CollisionSystem::validateView(const CollisionSnapshot& view) const {
 void CollisionSystem::validateRecording(const CollisionSnapshot& view) const {
     validateView(view);
     if (stage_ != Stage::Recording || view.frame_ != frame_)
-        throw std::logic_error("[Collision] Registrar movimiento requiere la fase de actualizacion y una instantanea del mismo frame.");
+        throw std::logic_error(
+            "[Collision] Registrar movimiento requiere la fase de actualizacion y una instantanea del mismo frame.");
 }
 
 bool CollisionSystem::intersects(GameObject::ID first, GameObject::ID second) const {
@@ -91,14 +97,16 @@ Contact CollisionSystem::contact(GameObject::ID first, GameObject::ID second) co
     return contact(snapshot(), first, second);
 }
 
-bool CollisionSystem::intersects(const CollisionSnapshot& view, GameObject::ID first, GameObject::ID second) const {
+bool CollisionSystem::intersects(const CollisionSnapshot& view, GameObject::ID first,
+                                 GameObject::ID second) const {
     validateView(view);
     const auto* a = view.find(first);
     const auto* b = view.find(second);
     return first != second && a && b && Collision::intersects(a->world, b->world);
 }
 
-Contact CollisionSystem::contact(const CollisionSnapshot& view, GameObject::ID first, GameObject::ID second) const {
+Contact CollisionSystem::contact(const CollisionSnapshot& view, GameObject::ID first,
+                                 GameObject::ID second) const {
     validateView(view);
     const auto* a = view.find(first);
     const auto* b = view.find(second);
@@ -106,7 +114,8 @@ Contact CollisionSystem::contact(const CollisionSnapshot& view, GameObject::ID f
 }
 
 std::vector<GameObject::ID> CollisionSystem::overlaps(const CollisionSnapshot& view, GameObject::ID owner,
-    const WorldVolume& candidate, CollisionFilter filter) const {
+                                                      const WorldVolume& candidate,
+                                                      CollisionFilter filter) const {
     validateView(view);
     std::vector<GameObject::ID> result;
     const auto* source = view.find(owner);
@@ -119,7 +128,8 @@ std::vector<GameObject::ID> CollisionSystem::overlaps(const CollisionSnapshot& v
 }
 
 std::vector<CollisionHit> CollisionSystem::contacts(const CollisionSnapshot& view, GameObject::ID owner,
-    const WorldVolume& candidate, CollisionFilter filter) const {
+                                                    const WorldVolume& candidate,
+                                                    CollisionFilter filter) const {
     validateView(view);
     std::vector<CollisionHit> result;
     const auto* source = view.find(owner);
@@ -133,20 +143,24 @@ std::vector<CollisionHit> CollisionSystem::contacts(const CollisionSnapshot& vie
     return result;
 }
 
-bool CollisionSystem::currentParticipant(const CollisionParticipant& prepared, CollisionParticipant& current) const {
+bool CollisionSystem::currentParticipant(const CollisionParticipant& prepared,
+                                         CollisionParticipant& current) const {
     if (eligible_.count(prepared.id) == 0) return false;
     auto* object = scene_.find(prepared.id);
     if (!object || !object->isActiveInHierarchy()) return false;
     auto* collider = object->getComponent<Collider>();
     if (!collider || !collider->isEnabled() || collider->type() != prepared.type ||
-        collider->isTrigger() != prepared.isTrigger) return false;
+        collider->isTrigger() != prepared.isTrigger)
+        return false;
     current = prepared;
-    current.world = Collision::transformVolume(prepared.local, prepared.type, object->transform().worldMatrix());
+    current.world =
+        Collision::transformVolume(prepared.local, prepared.type, object->transform().worldMatrix());
     return true;
 }
 
 CollisionSystem::Relation CollisionSystem::relation(const CollisionParticipant& first,
-    const CollisionParticipant& second, const Contact& contact, const glm::vec3& probe) {
+                                                    const CollisionParticipant& second,
+                                                    const Contact& contact, const glm::vec3& probe) {
     Relation result;
     result.trigger = first.isTrigger || second.isTrigger;
     result.contact = contact;
@@ -160,9 +174,9 @@ CollisionSystem::Relation CollisionSystem::relation(const CollisionParticipant& 
 
 bool CollisionSystem::matches(const Relation& value, const CollisionParticipant& first,
                               const CollisionParticipant& second) {
-    return value.trigger == (first.isTrigger || second.isTrigger) &&
-           value.firstType == first.type && value.secondType == second.type &&
-           same(value.firstLocal, first.local) && same(value.secondLocal, second.local);
+    return value.trigger == (first.isTrigger || second.isTrigger) && value.firstType == first.type &&
+           value.secondType == second.type && same(value.firstLocal, first.local) &&
+           same(value.secondLocal, second.local);
 }
 
 void CollisionSystem::recordAcceptedPose(const CollisionSnapshot& view, GameObject::ID moving) {
@@ -181,7 +195,7 @@ void CollisionSystem::recordAcceptedPose(const CollisionSnapshot& view, GameObje
 }
 
 bool CollisionSystem::confirmSolidContact(const CollisionSnapshot& view, GameObject::ID moving,
-                                         GameObject::ID obstacle, const glm::vec3& probeOffset) {
+                                          GameObject::ID obstacle, const glm::vec3& probeOffset) {
     validateRecording(view);
     const double distance = glm::length(glm::dvec3(probeOffset));
     const double limit = ContactProbeDistance * (1.0 + 4.0 * std::numeric_limits<float>::epsilon());
@@ -189,8 +203,9 @@ bool CollisionSystem::confirmSolidContact(const CollisionSnapshot& view, GameObj
     const auto* a = view.find(moving);
     const auto* b = view.find(obstacle);
     CollisionParticipant first, second;
-    if (moving == obstacle || !a || !b || !currentParticipant(*a, first) ||
-        !currentParticipant(*b, second) || first.isTrigger || second.isTrigger) return false;
+    if (moving == obstacle || !a || !b || !currentParticipant(*a, first) || !currentParticipant(*b, second) ||
+        first.isTrigger || second.isTrigger)
+        return false;
     auto value = Collision::contact(first.world, second.world);
     if (value.state == ContactState::Separated && !nearby(first.world, second.world, probeOffset, value))
         return false;
@@ -252,8 +267,8 @@ void CollisionSystem::finishFrame() {
     for (const auto& key : keys) {
         const auto old = previous_.find(key);
         const auto now = next.find(key);
-        const bool continued = old != previous_.end() && now != next.end() &&
-                               old->second.trigger == now->second.trigger;
+        const bool continued =
+            old != previous_.end() && now != next.end() && old->second.trigger == now->second.trigger;
         if (old != previous_.end() && !continued) {
             auto ended = old->second;
             ended.contact = Contact{};
@@ -281,8 +296,10 @@ void CollisionSystem::dispatch(const Event& event) {
             auto* object = scene_.find(self);
             if (!object || !object->isActiveInHierarchy()) break;
             if (!receiver->enabled_ || !receiver->started_) continue;
-            if (event.relation.trigger) receiver->onTrigger(event.phase, other);
-            else receiver->onCollision(event.phase, other, contact);
+            if (event.relation.trigger)
+                receiver->onTrigger(event.phase, other);
+            else
+                receiver->onCollision(event.phase, other, contact);
         }
     }
 }

@@ -16,17 +16,11 @@ class Camera;
 
 class Renderer {
 public:
-    // ==============================
-    // Constructor y destructor
-    // ==============================
     Renderer() = default;
     Renderer(const Renderer&) = delete;
     Renderer& operator=(const Renderer&) = delete;
     ~Renderer();
 
-    // ==============================
-    // Renderizado y calidad global
-    // ==============================
     // Requiere un contexto OpenGL activo y debe preceder a render().
     void initialize(const std::filesystem::path& assets);
     void render(Scene& scene, const Camera& camera, int width, int height, int x = 0, int y = 0);
@@ -35,9 +29,6 @@ public:
     bool collisionDebugEnabled() const { return collisionDebug_.isEnabled(); }
 
 private:
-    // ==============================
-    // Configuración y recursos de sombras
-    // ==============================
     void renderSkybox(const Scene& scene, const glm::mat4& view, const glm::mat4& projection);
     std::unique_ptr<ShaderProgram> skyboxShader_;
     std::unique_ptr<Mesh> skyboxMesh_;

@@ -10,9 +10,6 @@ enum class TextureColorSpace { sRGB, Linear };
 
 class Texture2D {
 public:
-    // ==============================
-    // Carga de una imagen de color
-    // ==============================
     explicit Texture2D(const std::filesystem::path& path, TextureColorSpace colorSpace = TextureColorSpace::sRGB);
     Texture2D(const unsigned char* encoded, std::size_t size, TextureColorSpace space);
     Texture2D(unsigned width, unsigned height, const unsigned char* rgba, TextureColorSpace space);
@@ -27,7 +24,7 @@ public:
     public:
         using std::runtime_error::runtime_error;
     };
-    
+
 private:
     friend class TextureLoader;
     void decode(const unsigned char* bytes, std::size_t size, TextureColorSpace space);

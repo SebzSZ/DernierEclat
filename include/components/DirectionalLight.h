@@ -5,9 +5,6 @@
 #include "scene/Component.h"
 
 struct DirectionalShadowSettings {
-    // ==============================
-    // Bias y volumen fijo de la luz
-    // ==============================
     bool enabled = true;
     // Tolerancia mínima perpendicular al plano receptor, en unidades mundiales.
     float minimumBias = 0.005f;
@@ -24,9 +21,6 @@ struct DirectionalShadowSettings {
 
 class DirectionalLight final : public Component {
 public:
-    // ==============================
-    // Parámetros y proyección de la luz
-    // ==============================
     glm::vec3 color{1.0f};
     float intensity = 0.9f;
     float ambient = 0.12f;

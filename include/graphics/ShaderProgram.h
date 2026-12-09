@@ -11,17 +11,11 @@ enum class ShaderVariant { Standard, Terrain };
 
 class ShaderProgram {
 public:
-    // ==============================
-    // Compilación y liberación
-    // ==============================
     ShaderProgram(const std::filesystem::path& vertexFile, const std::filesystem::path& fragmentFile, ShaderVariant variant = ShaderVariant::Standard);
     ShaderProgram(const ShaderProgram&) = delete;
     ShaderProgram& operator=(const ShaderProgram&) = delete;
     ~ShaderProgram();
 
-    // ==============================
-    // Uso y parámetros del programa
-    // ==============================
     void use() const;
     ShaderVariant variant() const { return variant_; }
     // Requieren activar previamente este programa con use().
@@ -35,9 +29,6 @@ public:
     void setInt(const std::string& name, int value);
 
 private:
-    // ==============================
-    // Estado y carga de shaders
-    // ==============================
     ShaderVariant variant_ = ShaderVariant::Standard;
     GLuint program_ = 0;
     GLuint bonesBuffer_ = 0;

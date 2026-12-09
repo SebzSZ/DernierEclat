@@ -1,10 +1,11 @@
 #pragma once
 
 #include <filesystem>
-#include <memory>
-#include <vector>
 #include <glad/glad.h>
 #include <glm/glm.hpp>
+#include <memory>
+#include <vector>
+
 #include "graphics/ShaderProgram.h"
 
 class Scene;

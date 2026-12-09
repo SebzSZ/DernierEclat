@@ -7,7 +7,6 @@ uniform samplerCube uSkybox;
 uniform vec3 uColor;
 uniform float uIntensity;
 
-// Misma conversion del tinte que unlit.frag.
 vec3 toLinear(vec3 color) {
     color = max(color, vec3(0.0));
     return mix(
