@@ -48,7 +48,7 @@ void Window::initialize() {
                                           GL_FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING, &colorEncoding);
 
     if (colorEncoding != GL_SRGB) {
-        throw std::runtime_error("[Window] El framebuffer creado no admite sRGB.");
+        Console::event("Window", "El frmebuffer no admite sRGB");
     }
 
     // El framebuffer se mide en píxeles y puede diferir del tamaño lógico de la ventana

@@ -24,7 +24,7 @@ namespace UI {
         GLuint texture() const { return texture_; }
         float ascender() const { return ascender_; }
         float lineHeight() const { return lineHeight_; }
-        static constexpr float PixelSize = 48.0f;
+        static constexpr float PixelSize = 128.0f;
 
     private:
         GLuint texture_ = 0;

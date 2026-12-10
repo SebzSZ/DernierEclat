@@ -28,7 +28,7 @@ namespace UI {
             throw std::runtime_error("[Font] FreeType no pudo abrir: " + path.u8string());
         ascender_ = ft.face->size->metrics.ascender / 64.0f;
         lineHeight_ = ft.face->size->metrics.height / 64.0f;
-        constexpr int side = 1024;
+        constexpr int side = 2048;
         std::vector<unsigned char> pixels(side * side, 0);
         int x = 1, y = 1, rowHeight = 0;
         for (unsigned c = 32; c < 256; ++c) {
