@@ -1,39 +1,40 @@
 # Dernier Éclat
 
-Proyecto final de Computación Gráfica Avanzada (2027-1), desarrollado en C++17 y OpenGL 3.3.
+Videojuego 3D de suspenso y exploración desarrollado con C++17 y OpenGL 3.3 Core. El jugador debe recorrer un laberinto, reunir cuatro fragmentos y evitar que el enemigo lo alcance.
+
+El proyecto incluye menú introductorio, escena jugable, sistema de persecución con navegación A*, linterna, cofres reales y señuelos, audio, animaciones, colisiones, terreno, niebla, skybox y sombras.
+
+## Requisitos
+
+- CMake 3.22 o posterior.
+- Compilador compatible con C++17.
+- Controlador compatible con OpenGL 3.3 Core.
+- Conexión a internet durante la primera configuración para descargar GLFW, GLM y Assimp.
+
+CMake obtiene las dependencias GLFW, GLM y Assimp mediante `FetchContent`. FreeType y OpenAL Soft utilizan los archivos incluidos en `third_party/`.
 
 ## Compilación
-
-Requiere CMake 3.22 o posterior, compilador C/C++ compatible con C++17 y un controlador OpenGL 3.3 Core. GLFW, GLM y Assimp se obtienen mediante FetchContent; FreeType y OpenAL Soft se compilan desde los archivos incluidos en `third_party/`.
 
 ```powershell
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --parallel
+```
+
+Para ejecutarlo:
+
+```powershell
 .\build\DernierEclat.exe
 ```
 
-Con un generador multiconfiguración, el ejecutable puede encontrarse en `build/Release/`. Los recursos y la DLL de OpenAL (Windows) se copian junto al ejecutable durante la compilación.
+## Objetivo
 
-## Estructura
+El objetivo comienza con cuatro cofres reales y cuatro señuelos repartidos por el laberinto.
 
-- `include/`: cabeceras propias del motor y del juego, agrupadas por sistema.
-- `src/`: implementaciones con la misma organización; `scripts/` contiene behaviors registrados reutilizables.
-- `src/game/`: cuatro escenas del juego y su HUD.
-- `third_party/`: GLAD, stb_image y archivos fuente de FreeType y OpenAL Soft.
-- `assets/`: recursos del videojuego; `shaders/` contiene los programas GLSL.
-- `cmake/`: sincronización incremental de recursos.
-
-## Escenas
-
-`MainMenuScene` es el punto de entrada. ENTER avanza por la introducción y entra a `GameScene`. `GameScene` contiene una cámara libre, una luz direccional y el HUD; no contiene modelos, terreno, cielo ni mecánicas de juego. `VictoryScene` y `DefeatScene` conservan R para empezar una partida nueva. ESC cierra la aplicación y F12 alterna los colliders.
-
-También se puede iniciar una escena por nombre:
-
-```powershell
-.\build\DernierEclat.exe GameScene
-```
-
-Las rutas de los recursos de interfaz y fuente se encuentran en `include/game/GameAssets.h`. Deben existir en `assets/` antes de ejecutar. El terreno, Skybox, audio, modelos y colisiones siguen disponibles como APIs del motor.
+1. Localiza los cofres.
+2. Abre los cuatro cofres reales.
+3. Evita los señuelos y al enemigo.
+4. Cuando obtengas los cuatro fragmentos, el bloqueo de entrada desaparecerá.
+5. Alcanza el arco de salida para ganar.
 
 ## Autor
 
