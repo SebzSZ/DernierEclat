@@ -44,7 +44,6 @@ void AudioSource::synchronize(bool hasListener) {
         alGenSources(1, &source_);
         if (alGetError() != AL_NO_ERROR || !source_)
             throw std::runtime_error("[AudioSource] No se pudo crear la fuente OpenAL.");
-        alSourcei(source_, AL_LOOPING, AL_FALSE);
         alSource3f(source_, AL_VELOCITY, 0, 0, 0);
     }
     if (boundClip_ != clip) {
@@ -52,6 +51,7 @@ void AudioSource::synchronize(bool hasListener) {
         alSourcei(source_, AL_BUFFER, static_cast<ALint>(clip->buffer_));
         boundClip_ = clip; // conserva el buffer mientras esté asociado a la fuente
     }
+    alSourcei(source_, AL_LOOPING, looping ? AL_TRUE : AL_FALSE);
     const float gain = std::isfinite(volume) ? std::clamp(volume, 0.0f, 1.0f) : 0.0f;
     const float distance = std::isfinite(range) ? std::max(range, 0.0f) : 0.0f;
     const auto position = global ? glm::vec3(0) : transform().worldPosition();

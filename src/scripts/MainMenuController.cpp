@@ -17,7 +17,8 @@ namespace {
 
         // Avance de las pantallas de introducción con Enter.
         void onUpdate(float) override {
-            if (!app_.input().isKeyPressed(GLFW_KEY_ENTER))
+            if (!app_.input().isKeyPressed(GLFW_KEY_ENTER) &&
+                !app_.input().isGamepadButtonPressed(GLFW_GAMEPAD_BUTTON_A))
                 return;
 
             if (currentPage_ + 1 < pages_.size())

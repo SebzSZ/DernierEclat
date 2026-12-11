@@ -13,6 +13,7 @@ public:
     std::shared_ptr<AudioClip> clip;
     float volume = 1.0f;
     bool global = false;
+    bool looping = false;
     float range = 15.0f;
 
     void play();

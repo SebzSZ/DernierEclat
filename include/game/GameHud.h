@@ -32,7 +32,6 @@ private:
     // Estado y elementos del Canvas.
     int maximumHealth_, health_, collected_ = 0;
     std::vector<UI::Image*> healthIcons_, objectIcons_;
-    UI::Text* progress_ = nullptr;
     UI::Text* stamina_ = nullptr;
     UI::Text* interaction_ = nullptr;
     UI::Text* notice_ = nullptr;

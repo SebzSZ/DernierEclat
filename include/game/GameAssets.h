@@ -7,16 +7,19 @@ namespace GameAssets {
     inline constexpr const char* Font = "fonts/PentaGrams Malefissent.ttf";
     inline constexpr const char* NumericFont = "fonts/DejaVuSans.ttf";
 
-    // Pantallas del menú e introducción.
-    inline constexpr const char* Menu = "ui/mainmenu_background.png";
-    inline constexpr const char* Intro1 = "ui/mainmenu_background.png";
-    inline constexpr const char* Intro2 = "ui/mainmenu_background.png";
+    // Fondo compartido por todas las pantallas.
+    inline constexpr const char* Background = "ui/mainmenu_background.png";
 
-    // Pantallas de resultado e iconos del HUD.
-    inline constexpr const char* Victory = "ui/victory.png";
-    inline constexpr const char* Defeat = "ui/defeat.png";
-    inline constexpr const char* Health = "ui/health.png";
-    inline constexpr const char* Object = "ui/object.png";
+    // Iconos del HUD.
+    inline constexpr const char* Health = "ui/HeartFull.png";
+    inline constexpr const char* Object = "ui/Backpack.png";
+
+    // Audio.
+    inline constexpr const char* MenuMusic = "audio/menu_music.wav";
+    inline constexpr const char* GameMusic = "audio/game_music.wav";
+    inline constexpr const char* EnemyFoundSound = "audio/enemy_sound.wav";
+    inline constexpr const char* PlayerHitSound = "audio/hit_sound.wav";
+    inline constexpr const char* ObjectOpenSound = "audio/object_sound.wav";
 
     // Valores iniciales de la partida.
     inline constexpr int InitialHealth = 5;

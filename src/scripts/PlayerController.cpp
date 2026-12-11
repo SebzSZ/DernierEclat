@@ -138,12 +138,16 @@ namespace {
                     direction.x -= 1;
                 if (input_.isKeyDown(GLFW_KEY_D) || input_.isKeyDown(GLFW_KEY_RIGHT))
                     direction.x += 1;
+                const auto stick = input_.leftStick();
+                direction.x += stick.x;
+                direction.y += stick.y;
             }
 
             // Desplazamiento relativo a la cámara y resolución de colisiones.
             bool moving = false;
             const bool sprintRequested = input_.isFocused() && (input_.isKeyDown(GLFW_KEY_LEFT_SHIFT) ||
-                                                                input_.isKeyDown(GLFW_KEY_RIGHT_SHIFT));
+                                                                input_.isKeyDown(GLFW_KEY_RIGHT_SHIFT) ||
+                                                                input_.isGamepadButtonDown(GLFW_GAMEPAD_BUTTON_B));
             const bool running = sprintRequested && !exhausted_ && stamina_ > 0.0f;
             if (glm::dot(direction, direction) > 0.0f) {
                 direction = glm::normalize(direction);

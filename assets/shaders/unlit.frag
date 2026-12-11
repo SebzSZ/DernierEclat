@@ -1,6 +1,13 @@
 #version 330 core
 
 in vec2 vUV;
+in vec3 vPosition;
+uniform vec3 uViewPosition;
+uniform bool uFogEnabled;
+uniform vec3 uFogColor;
+uniform float uFogDensity;
+uniform float uFogGradient;
+
 uniform sampler2D uAlbedo;
 uniform bool uHasTexture;
 uniform vec2 uTiling;
@@ -50,6 +57,13 @@ void main() {
     float outputAlpha = 1.0;
     if (uAlphaBlend) {
         outputAlpha = opacity;
+    }
+    // Mezcla solo RGB en espacio lineal; conserva cobertura y profundidad.
+    if (uFogEnabled && uFogDensity > 0.0) {
+        float distanceToCamera = length(vPosition - uViewPosition);
+        float visibility = clamp(exp(-pow(distanceToCamera * uFogDensity,
+                                          uFogGradient)), 0.0, 1.0);
+        color = mix(toLinear(uFogColor), color, visibility);
     }
     fragmentColor = vec4(color, outputAlpha);
 }

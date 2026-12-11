@@ -21,6 +21,7 @@
 #include "components/MeshRenderer.h"
 #include "components/PointLight.h"
 #include "core/Application.h"
+#include "game/GameAssets.h"
 #include "game/GameHud.h"
 #include "game/LabyrinthConfig.h"
 #include "game/LabyrinthData.h"
@@ -255,6 +256,13 @@ namespace {
         SceneBuilder b(app, assets);
         auto& scene = b.scene;
 
+        auto& fog = scene.fogSettings();
+        fog.enabled = true;
+        fog.color = {0.28f, 0.31f, 0.34f};
+        fog.density = 0.035f / Config::WorldScale;
+        fog.gradient = 1.5f;
+        fog.skyDistance = 120.0f * Config::WorldScale;
+
         // Cielo y ambientación.
         auto& skybox =
             scene.setSkybox({assets / "textures/skybox/right.png", assets / "textures/skybox/left.png",
@@ -441,6 +449,9 @@ namespace {
         // Jugador: posición inicial, collider y modelo.
         auto& player = b.group("Player", Data::PlayerSpawn);
         player.addComponent<Collider>(ColliderType::OBB, GeometryScope::Subtree);
+        auto& playerHitSound = player.addComponent<AudioSource>();
+        playerHitSound.clip = app.audio().load(assets / GameAssets::PlayerHitSound);
+        playerHitSound.global = true;
         auto* playerAnimator =
             b.character(player, Config::PlayerModel, Config::PlayerModelScale, Config::PlayerModelYaw,
                         Config::PlayerIdle, Config::PlayerWalk, {0.3f, 0.6f, 0.9f});
@@ -448,6 +459,14 @@ namespace {
         // HUD y gestión del progreso.
         auto& hud = b.group("HUD").addComponent<GameHud>(app, assets);
         auto& manager = b.group("Game Manager");
+        auto& objectSound = manager.addComponent<AudioSource>();
+        objectSound.clip = app.audio().load(assets / GameAssets::ObjectOpenSound);
+        objectSound.global = true;
+        auto& gameMusic = scene.createObject("Game Music")->addComponent<AudioSource>();
+        gameMusic.clip = app.audio().load(assets / GameAssets::GameMusic);
+        gameMusic.global = true;
+        gameMusic.looping = true;
+        gameMusic.play();
         attachGameProgress(manager, app, hud, player.id(), chests, fakes, entrance.id(), exit.id());
 
         // Enemigo: aparición aleatoria en los puntos de patrulla.
@@ -458,17 +477,15 @@ namespace {
         const std::size_t spawnIndex = distribution(generator);
 
         auto& enemy = b.group("Enemy", Data::Nodes[Data::Patrol[spawnIndex]]);
-        enemy.addComponent<Collider>(ColliderType::OBB, GeometryScope::Subtree);
+        auto& collider = enemy.addComponent<Collider>(ColliderType::OBB, GeometryScope::Subtree);
+        collider.setManualOBB({0.0f, 0.0f, 0.0f}, {0.35f, 0.8f, 0.35f});
         auto* enemyAnimator =
             b.character(enemy, Config::EnemyModel, Config::EnemyModelScale, Config::EnemyModelYaw,
-                        Config::EnemyIdle, Config::EnemyWalk, {0.7f, 0.17f, 0.13f});
-        if (std::string(Config::EnemySound).size() && std::filesystem::exists(assets / Config::EnemySound)) {
-            auto& audio = enemy.addComponent<AudioSource>();
-            audio.clip = app.audio().load(assets / Config::EnemySound);
-            audio.global = false;
-            audio.volume = 0.7f;
-            audio.range = 12 * Config::WorldScale;
-        }
+                        Config::EnemyStun, Config::EnemyCooldown, {0.7f, 0.17f, 0.13f});
+        auto& enemyFoundSound = enemy.addComponent<AudioSource>();
+        enemyFoundSound.clip = app.audio().load(assets / GameAssets::EnemyFoundSound);
+        enemyFoundSound.global = true;
+        enemyFoundSound.volume = 0.7f;
 
         // Escala global: agrupa los objetos del mundo antes de crear cámara y luces.
         auto& world = b.group("World");

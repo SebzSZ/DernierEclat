@@ -39,6 +39,11 @@ uniform bool uHasTexture;
 uniform bool uAlphaMask;
 uniform float uAlphaCutoff;
 uniform vec3 uViewPosition;
+uniform bool uFogEnabled;
+uniform vec3 uFogColor;
+uniform float uFogDensity;
+uniform float uFogGradient;
+
 uniform float uSpecular;
 uniform float uShininess;
 uniform float uAmbient;
@@ -737,6 +742,13 @@ void main() {
 #else
         outputAlpha = surfaceOpacity(uv, detailDx, detailDy);
 #endif
+    }
+    // Mezcla solo RGB en espacio lineal; conserva cobertura y profundidad.
+    if (uFogEnabled && uFogDensity > 0.0) {
+        float distanceToCamera = length(vPosition - uViewPosition);
+        float visibility = clamp(exp(-pow(distanceToCamera * uFogDensity,
+                                          uFogGradient)), 0.0, 1.0);
+        result = mix(toLinear(uFogColor), result, visibility);
     }
     fragmentColor = vec4(result, outputAlpha);
 }

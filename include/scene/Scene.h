@@ -7,6 +7,7 @@
 #include "scene/GameObject.h"
 #include "ui/Canvas.h"
 #include "graphics/Skybox.h"
+#include "graphics/FogSettings.h"
 
 class Scene {
 public:
@@ -20,6 +21,9 @@ public:
     Skybox* skybox() { return skybox_.get(); }
     const Skybox* skybox() const { return skybox_.get(); }
     void removeSkybox();
+
+    FogSettings& fogSettings() { return fog_; }
+    const FogSettings& fogSettings() const { return fog_; }
 
     UI::Canvas& canvas() { return canvas_; }
     const UI::Canvas& canvas() const { return canvas_; }
@@ -43,6 +47,7 @@ private:
     friend class AudioSystem;
     void synchronizeAudio(bool hasListener);
 
+    FogSettings fog_;
     std::unique_ptr<Skybox> skybox_;
     UI::Canvas canvas_; // vive hasta después de destruir los componentes
     CollisionSystem collisions_;

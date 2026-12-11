@@ -1,37 +1,27 @@
 #version 330 core
-in vec2 vUV;
-#ifndef TERRAIN_SURFACE
-uniform sampler2D uAlbedo;
-#endif
-uniform bool uHasTexture;
-uniform vec2 uTiling;
-uniform bool uAlphaMask;
-uniform float uAlphaCutoff;
-uniform float uOpacity;
-uniform bool uHasOpacityMap;
-#ifndef TERRAIN_SURFACE
-uniform sampler2D uOpacityMap;
-#endif
 
-void alphaTest() {
-    if (!uAlphaMask) return;
+in vec3 vDirection;
+out vec4 fragmentColor;
 
-#ifdef TERRAIN_SURFACE
-    float opacity = uOpacity * terrainOpacity(vUV, dFdx(vUV), dFdy(vUV), uTiling);
-#else
-    vec2 uv = vUV * uTiling;
-    float opacity = uOpacity;
+uniform samplerCube uSkybox;
+uniform vec3 uColor;
+uniform float uIntensity;
+uniform vec3 uFogColor;
+uniform float uFogVisibility;
 
-    if (uHasTexture)
-        opacity *= texture(uAlbedo, uv).a;
-    if (uHasOpacityMap)
-        opacity *= texture(uOpacityMap, uv).r;
-
-#endif
-    if (opacity < uAlphaCutoff)
-        discard;
+vec3 toLinear(vec3 color) {
+    color = max(color, vec3(0.0));
+    return mix(
+        pow((color + 0.055) / 1.055, vec3(2.4)),
+        color / 12.92,
+        lessThanEqual(color, vec3(0.04045)));
 }
 
 void main() {
-    alphaTest();
+    // El cubemap sRGB se decodifica por hardware. Salida lineal al framebuffer sRGB.
+    vec3 color = texture(uSkybox, vDirection).rgb * toLinear(uColor) * max(uIntensity, 0.0);
+    // Distancia virtual uniforme: el cielo no tiene una profundidad geométrica finita.
+    if (uFogVisibility < 1.0)
+        color = mix(toLinear(uFogColor), color, uFogVisibility);
+    fragmentColor = vec4(color, 1.0);
 }

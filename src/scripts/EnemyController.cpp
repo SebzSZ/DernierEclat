@@ -2,6 +2,7 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <iostream>
 #include <limits>
 #include <memory>
 #include <queue>
@@ -108,7 +109,10 @@ namespace {
             path_.clear();
             cursor_ = 0;
             if (state == State::Chase)
-                hud_.showNotice(u8"¡Te ha encontrado!", 2.0f);
+                hud_.showNotice(u8"¡Te he encontrado!", 2.0f);
+            if (state == State::Chase || state == State::FinalChase)
+                if (auto* audio = object().getComponent<AudioSource>())
+                    audio->play();
         }
 
         // Inicio de patrulla desde la posición de aparición.
@@ -128,8 +132,14 @@ namespace {
 
             patrol_ = (patrol_ + 1) % Data::Patrol.size();
 
-            if (animator_ && Config::EnemyIdle < animator_->clips().size())
-                animator_->play(Config::EnemyIdle);
+            if (animator_ && Config::EnemyStun < animator_->clips().size())
+                animator_->play(Config::EnemyStun);
+            if (animator_ && Config::EnemyRun >= animator_->clips().size()) {
+                std::cerr << "[Enemy] Indice de carrera invalido; se usara caminar.\n";
+                runClip_ = Config::EnemyCooldown;
+            } else {
+                runClip_ = Config::EnemyRun;
+            }
         }
 
         // Actualización del enemigo por fotograma.
@@ -183,7 +193,7 @@ namespace {
             // No debe desplazarse como trigger: CollisionMovement ignoraría también los muros.
             if (collider && collider->isTrigger()) {
                 if (damageTimer_ > 0.0f) {
-                    updatePresentation(false);
+                    updatePresentation(false, false, true);
                     return;
                 }
                 const auto* playerCollider = player->getComponent<Collider>();
@@ -210,10 +220,12 @@ namespace {
                     if (collider)
                         collider->setTrigger(true);
                     hud_.setHealth(hud_.health() - 1);
+                    if (auto* hitSound = player->getComponent<AudioSource>())
+                        hitSound->play();
                     if (hud_.health() == 0)
                         app_.changeScene("DefeatScene");
                     else
-                        hud_.showNotice(u8"¡Te ha alcanzado!", 1.0f);
+                        hud_.showNotice(u8"¡Te he alcanzado!", 1.0f);
                 }
             } else {
 
@@ -278,21 +290,17 @@ namespace {
                     }
                 }
             }
-            updatePresentation(moving);
+            updatePresentation(moving, chase, damageTimer_ > 0.0f);
         }
 
-        // Animación y audio según el movimiento.
-        void updatePresentation(bool moving) {
+        // Animación según el movimiento.
+        void updatePresentation(bool moving, bool running = false, bool coolingDown = false) {
             if (animator_) {
-                const auto clip = moving ? Config::EnemyWalk : Config::EnemyIdle;
+                const auto clip = coolingDown ? Config::EnemyCooldown
+                                  : moving    ? (running ? runClip_ : Config::EnemyCooldown)
+                                              : Config::EnemyStun;
                 if (clip < animator_->clips().size())
                     animator_->play(clip);
-            }
-            if (auto* audio = object().getComponent<AudioSource>()) {
-                if (moving && !audio->isPlaying())
-                    audio->play();
-                if (!moving && audio->isPlaying())
-                    audio->stop();
             }
         }
 
@@ -301,6 +309,7 @@ namespace {
         GameHud& hud_;
         ID player_;
         Animator* animator_;
+        std::size_t runClip_ = Config::EnemyRun;
         ID lamp_;
         float stunTimer_ = 0.0f;
         bool stunArmed_ = true;

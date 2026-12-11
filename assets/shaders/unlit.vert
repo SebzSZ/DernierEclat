@@ -6,6 +6,7 @@ layout (location = 4) in ivec4 aBoneIds;
 layout (location = 5) in vec4 aBoneWeights;
 
 out vec2 vUV;
+out vec3 vPosition;
 
 layout(std140) uniform SkinPalette { mat4 uBones[MAX_SKIN_BONES]; };
 
@@ -26,6 +27,7 @@ mat4 skinMatrix() {
 
 void main() {
     vUV = aUV;
-    gl_Position =
-        uProjection * uView * uModel * skinMatrix() * vec4(aPosition, 1.0);
+    vec4 worldPosition = uModel * skinMatrix() * vec4(aPosition, 1.0);
+    vPosition = worldPosition.xyz;
+    gl_Position = uProjection * uView * worldPosition;
 }

@@ -15,23 +15,22 @@ namespace LabyrinthConfig {
     inline constexpr float StaminaRecovery = 20.0f;
     inline constexpr float StaminaRecoveryDelay = 1.5f;
     inline constexpr float StaminaResume = 25.0f;
+
     // Rutas relativas a assets. Los props se buscan por nombre en models/.
     inline constexpr bool UseModels = true;
     inline constexpr bool MirrorMeshX = true;
     inline constexpr const char* PlayerModel = "models/character/Character_Animated.fbx";
-    inline constexpr const char* EnemyModel = ""; // Asignar el FBX definitivo.
-    inline constexpr const char* EnemySound = ""; // WAV mono opcional.
+    inline constexpr const char* EnemyModel = "models/enemy/Mushroom_Creature_C1.fbx";
 
     // Escala y orientación de los personajes.
     inline constexpr float PlayerModelScale = 0.004f;
-    inline constexpr float EnemyModelScale = 0.01f;
+    inline constexpr float EnemyModelScale = 0.0175f;
     inline constexpr float PlayerModelYaw = 180.0f;
     inline constexpr float EnemyModelYaw = 180.0f;
 
     // Índices de animación.
-    inline constexpr unsigned PlayerIdle = 11, PlayerWalk = 10;
-    inline constexpr unsigned PlayerRun = 9;
-    inline constexpr unsigned EnemyIdle = 0, EnemyWalk = 1;
+    inline constexpr unsigned PlayerIdle = 11, PlayerWalk = 10, PlayerRun = 9;
+    inline constexpr unsigned EnemyStun = 0, EnemyCooldown = 3, EnemyRun = 8;
 
     // Velocidades de movimiento.
     inline constexpr float WalkSpeed = 3.0f * WorldScale, RunSpeed = 5.5f * WorldScale;
@@ -50,6 +49,8 @@ namespace LabyrinthConfig {
     inline constexpr float CameraTargetHeight = 1.1f * WorldScale;
     inline constexpr float CameraPitch = 5.0f;
     inline constexpr float CameraMouseSensitivity = 0.003f;
+    inline constexpr float CameraGamepadSensitivity = 2.5f;
+    inline constexpr float GamepadStickDeadzone = 0.18f;
     inline constexpr float CameraCollisionRadius = 0.18f * WorldScale;
 
     // Márgenes de navegación y dimensiones de referencia.

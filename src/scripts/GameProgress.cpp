@@ -1,12 +1,20 @@
 #include <array>
+#include <cstddef>
 #include <limits>
 #include <memory>
 #include "core/Application.h"
+#include "components/AudioSource.h"
 #include "game/GameHud.h"
 #include "game/LabyrinthNavigation.h"
 
 namespace {
     using ID = GameObject::ID;
+    constexpr std::array<const char*, GameAssets::MaxObjects> CollectibleMessages = {
+        u8"Ellos dijeron que era seguro... Primer objeto obtenido.",
+        u8"Están por todos lados, no hay fin... Segundo objeto obtenido.",
+        u8"Cada vez hay más, cada... Tercer objeto obtenido.",
+        u8"Todos somos uno... ¡La salida se ha abierto! ¡Corre!"};
+
     class GameProgress final : public Component {
     public:
         GameProgress(Application& app, GameHud& hud, ID player, std::array<ID, 4> objects,
@@ -16,7 +24,7 @@ namespace {
 
     private:
         void onStart() override {
-            hud_.showNotice(u8"Encuentra los cuatro objetos y regresa a la entrada.", 5);
+            hud_.showNotice(u8"Encuentra los cuatro objetos y ve a la entrada.", 5);
         }
         void onUpdate(float) override {
             if (hud_.health() <= 0)
@@ -58,24 +66,30 @@ namespace {
                 hud_.setInteractionText(real ? "E para abrir cofre" : "E para examinar");
 
             // Recolección, apertura de la salida o penalización por señuelo.
-            if (nearest && app_.input().isKeyPressed(GLFW_KEY_E)) {
+            if (nearest && (app_.input().isKeyPressed(GLFW_KEY_E) ||
+                            app_.input().isGamepadButtonPressed(GLFW_GAMEPAD_BUTTON_A))) {
                 scene.destroyObject(nearest);
                 hud_.showInteraction(false);
                 if (real) {
+                    if (auto* audio = object().getComponent<AudioSource>())
+                        audio->play();
                     hud_.setCollected(hud_.collected() + 1);
-                    if (hud_.collected() == GameAssets::MaxObjects) {
+                    const int collected = hud_.collected();
+                    if (collected == GameAssets::MaxObjects) {
                         if (auto* gate = scene.find(entrance_))
                             scene.destroyObject(gate);
-                        hud_.showNotice(u8"¡La salida se ha abierto! ¡Corre!", 6);
-                    } else
-                        hud_.showNotice(u8"Objeto obtenido.", 2);
+                    }
+                    hud_.showNotice(CollectibleMessages[static_cast<std::size_t>(collected - 1)],
+                                    collected == GameAssets::MaxObjects ? 6.0f : 2.0f);
                 } else {
                     hud_.setHealth(hud_.health() - 1);
+                    if (auto* hitSound = player->getComponent<AudioSource>())
+                        hitSound->play();
                     if (hud_.health() == 0) {
                         app_.changeScene("DefeatScene");
                         return;
                     }
-                    hud_.showNotice(u8"¡Era una trampa! -1 de vida", 2);
+                    hud_.showNotice(u8"¡Era una trampa!", 2);
                 }
             }
 

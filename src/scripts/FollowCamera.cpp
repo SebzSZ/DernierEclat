@@ -56,6 +56,11 @@ namespace {
                 yaw_ = std::remainder(yaw_ - delta.x * Config::CameraMouseSensitivity, glm::radians(360.0f));
                 pitch_ = std::clamp(pitch_ + delta.y * Config::CameraMouseSensitivity, glm::radians(-10.0f),
                                     glm::radians(35.0f));
+                const auto stick = input_.rightStick();
+                yaw_ = std::remainder(yaw_ - stick.x * Config::CameraGamepadSensitivity * dt,
+                                      glm::radians(360.0f));
+                pitch_ = std::clamp(pitch_ + stick.y * Config::CameraGamepadSensitivity * dt,
+                                    glm::radians(-10.0f), glm::radians(35.0f));
             }
 
             // Posición deseada y comprobación de obstáculos.

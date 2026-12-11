@@ -104,7 +104,8 @@ namespace {
                 return;
 
             // Encendido y apagado de la linterna.
-            if (input_.isKeyPressed(GLFW_KEY_Q))
+            if (input_.isKeyPressed(GLFW_KEY_Q) ||
+                input_.isGamepadButtonPressed(GLFW_GAMEPAD_BUTTON_Y))
                 light->setEnabled(!light->isEnabled());
             if (!light->isEnabled())
                 return;

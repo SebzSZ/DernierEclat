@@ -16,6 +16,7 @@
 #include "core/Application.h"
 #include "core/Console.h"
 #include "core/Paths.h"
+#include "game/LabyrinthConfig.h"
 #include "scene/BehaviorRegistry.h"
 #include "scene/SceneRegistry.h"
 
@@ -55,6 +56,7 @@ Application::Application() : window_(1920, 1080, "Dernier Éclat", true) {
     window_.initialize();
 
     input_ = std::make_unique<Input>(window_.getHandle());
+    input_->setGamepadDeadzone(LabyrinthConfig::GamepadStickDeadzone);
     audio_.initialize();
 }
 
@@ -103,7 +105,9 @@ void Application::run() {
         window_.pollEvents();
         input_->update();
 
-        if (input_->isKeyPressed(GLFW_KEY_ESCAPE)) window_.close();
+        if (input_->isKeyPressed(GLFW_KEY_ESCAPE) ||
+            input_->isGamepadButtonPressed(GLFW_GAMEPAD_BUTTON_START))
+            window_.close();
         if (window_.shouldClose()) break;
         if (input_->isKeyPressed(GLFW_KEY_F12)) renderer_.toggleCollisionDebug();
 

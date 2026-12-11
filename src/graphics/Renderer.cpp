@@ -43,6 +43,13 @@ namespace {
         return result;
     }
 
+    void uploadFog(ShaderProgram& shader, const FogSettings& fog) {
+        shader.setInt("uFogEnabled", fog.enabled ? 1 : 0);
+        shader.setVector3("uFogColor", fog.color);
+        shader.setFloat("uFogDensity", std::max(fog.density, 0.0f));
+        shader.setFloat("uFogGradient", std::max(fog.gradient, 0.001f));
+    }
+
     void bindSurface(const Material& material, ShaderProgram& shader, bool hasUV) {
         shader.setVector2("uTiling", material.tiling());
         shader.setInt("uAlphaMask", material.alphaMode() == AlphaMode::Mask ? 1 : 0);
@@ -421,10 +428,11 @@ void Renderer::render(Scene& scene, const Camera& camera, int width, int height,
         shader.setMatrix4("uView", view);
         shader.setMatrix4("uProjection", projection);
         shader.setVector3("uColor", material->color());
+        shader.setVector3("uViewPosition", cameraPosition);
+        uploadFog(shader, scene.fogSettings());
         bindSurface(*material, shader, drawable->mesh().hasUV());
 
         if (material->shading() == ShadingModel::BlinnPhong) {
-            shader.setVector3("uViewPosition", cameraPosition);
             shader.setFloat("uSpecular", material->specular());
             shader.setFloat("uShininess", material->shininess());
 
@@ -539,5 +547,12 @@ void Renderer::renderSkybox(const Scene& scene, const glm::mat4& view, const glm
     skyboxShader_->setMatrix4("uRotation", glm::mat4_cast(glm::quat(glm::radians(sky->rotation))));
     skyboxShader_->setVector3("uColor", sky->color);
     skyboxShader_->setFloat("uIntensity", sky->intensity);
+    const auto& fog = scene.fogSettings();
+    const float skyVisibility = fog.enabled && fog.density > 0.0f
+        ? std::exp(-std::pow(std::max(fog.skyDistance, 0.0f) * fog.density,
+                            std::max(fog.gradient, 0.001f)))
+        : 1.0f;
+    skyboxShader_->setVector3("uFogColor", fog.color);
+    skyboxShader_->setFloat("uFogVisibility", skyVisibility);
     skyboxMesh_->draw();
 }

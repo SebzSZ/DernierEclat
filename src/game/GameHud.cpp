@@ -25,8 +25,8 @@ GameHud::GameHud(Application& app, const std::filesystem::path& assets, int maxi
         for (int i = 0; i < count; ++i) {
             auto& image = canvas.createImage();
             image.texture = texture;
-            image.position = {60.0f + i * 66.0f, y};
-            image.size = {50, 50};
+            image.position = {60.0f + i * 96.0f, y};
+            image.size = {80, 80};
             image.order = 5;
             destination.push_back(&image);
         }
@@ -35,14 +35,11 @@ GameHud::GameHud(Application& app, const std::filesystem::path& assets, int maxi
     // Indicadores de vida y fragmentos.
     ScreenUI::text(app, assets, "Vida", {60, 32}, 27);
     icons(maximumHealth_, 76, health, healthIcons_);
-    ScreenUI::text(app, assets, "Fragmentos", {60, 150}, 27);
     icons(GameAssets::MaxObjects, 194, object, objectIcons_);
 
-    // Contadores numéricos de progreso y stamina.
-    progress_ = &ScreenUI::text(app, assets, "", {60, 262}, 30);
-    stamina_ = &ScreenUI::text(app, assets, "", {60, 315}, 30);
+    // Contadore de stamina.
+    stamina_ = &ScreenUI::text(app, assets, "", {60, 265}, 30);
     auto numericFont = app.fonts().load(assets / GameAssets::NumericFont);
-    progress_->font = numericFont;
     stamina_->font = numericFont;
 
     // Indicador de interacción y avisos temporales.
@@ -79,8 +76,6 @@ void GameHud::setCollected(int value) {
     collected_ = std::clamp(value, 0, GameAssets::MaxObjects);
     for (std::size_t i = 0; i < objectIcons_.size(); ++i)
         objectIcons_[i]->color = {0.3f, 0.85f, 1.0f, i < static_cast<std::size_t>(collected_) ? 1.0f : 0.18f};
-    progress_->content =
-        "Progreso: " + std::to_string(collected_) + " / " + std::to_string(GameAssets::MaxObjects);
 }
 void GameHud::setStamina(int value) {
     const int maximum = LabyrinthConfig::MaxStamina;
